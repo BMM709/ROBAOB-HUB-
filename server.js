@@ -9,8 +9,8 @@ app.use(express.urlencoded({ extended: true, limit: '1000mb' }));
 app.use(express.static(path.join(__dirname, 'public')));
 
 const PORT = process.env.PORT || 3000;
-const DEV_PASSWORD = process.env.DEV_PASSWORD || 'Developer_gm_19581123456789';
-const DEV_EMAIL = process.env.DEV_EMAIL || 'aboshopza@gmail.com';
+const DEV_PASSWORD = (process.env.DEV_PASSWORD || 'Developer_gm_19581123456789').trim();
+const DEV_EMAIL = (process.env.DEV_EMAIL || 'aboshopza@gmail.com').trim();
 
 const pendingRequests = new Map();
 const approvedCodes = new Map();
@@ -33,15 +33,19 @@ function createMailTransporter() {
 }
 
 function isGuestFreeCode(code) {
-  return /^(GUEST|GUST)_FREE_\d+$/i.test(code) \vert{}\vert{} /^GUEST-FREE-\d+$/i.test(code);
+  return /^(GUEST|GUST)_FREE_\d+$/i.test(code) || /^GUEST-FREE-\d+$/i.test(code);
 }
 
 function isSafeImageDataUrl(val) {
   return typeof val === 'string' && /^data:image\/[a-zA-Z0-9.+-]+;base64,/i.test(val);
 }
 
+app.get('/healthz', (req, res) => {
+  res.status(200).json({ ok: true });
+});
+
 app.post('/api/dev-login', (req, res) => {
-  const password = (req.body.password || '').trim();
+  const password = String((req.body && req.body.password) || '').trim();
   const expected = (process.env.DEV_PASSWORD || DEV_PASSWORD).trim();
   if (password === expected) {
     return res.json({ ok: true, role: 'developer', message: 'เข้าสู่ระบบนักพัฒนาสำเร็จ' });
@@ -50,8 +54,8 @@ app.post('/api/dev-login', (req, res) => {
 });
 
 app.post('/api/guest/request', async (req, res) => {
-  const guestEmail = (req.body.guestEmail || '').trim();
-  const questsCompleted = Boolean(req.body.questsCompleted);
+  const guestEmail = String((req.body && req.body.guestEmail) || '').trim();
+  const questsCompleted = Boolean(req.body && req.body.questsCompleted);
 
   if (!questsCompleted) {
     return res.status(400).json({ ok: false, message: 'ทำภารกิจให้ครบ 5 ก่อน (32s)' });
@@ -165,9 +169,11 @@ app.post('/api/dev/reply/:id', async (req, res) => {
   const data = pendingRequests.get(req.params.id);
   if (!data) return res.status(404).send('ไม่พบคำขอ');
 
-  const suffix = (req.body.codeSuffix || req.body.code || '').trim().replace(/^GUST_FREE_/i, '');
+  const suffix = String((req.body && (req.body.codeSuffix || req.body.code)) || '')
+    .trim()
+    .replace(/^GUST_FREE_/i, '');
   const fullCode = `GUST_FREE_${suffix}`;
-  const message = req.body.message || 'คำขอของคุณได้รับการยืนยันแล้ว';
+  const message = String((req.body && req.body.message) || 'คำขอของคุณได้รับการยืนยันแล้ว');
 
   approvedCodes.set(fullCode, {
     guestEmail: data.guestEmail,
@@ -207,7 +213,7 @@ app.post('/api/dev/reply/:id', async (req, res) => {
 });
 
 app.post('/api/guest/verify', (req, res) => {
-  const cleanCode = (req.body.code || '').trim();
+  const cleanCode = String((req.body && req.body.code) || '').trim();
   if (isGuestFreeCode(cleanCode)) {
     return res.json({
       ok: true,
@@ -232,16 +238,16 @@ app.get('/api/scripts', (req, res) => {
 });
 
 app.post('/api/scripts', (req, res) => {
-  const devKey = (req.body.devKey || '').trim();
+  const devKey = String((req.body && req.body.devKey) || '').trim();
   const expected = (process.env.DEV_PASSWORD || DEV_PASSWORD).trim();
   if (devKey !== expected) {
     return res.status(403).json({ ok: false, message: 'เฉพาะนักพัฒนาเท่านั้นที่เพิ่มสคริปได้' });
   }
 
-  const title = (req.body.title || '').trim();
-  const description = (req.body.description || '').trim();
-  const code = (req.body.code || '').trim();
-  const imageData = req.body.imageData;
+  const title = String((req.body && req.body.title) || '').trim();
+  const description = String((req.body && req.body.description) || '').trim();
+  const code = String((req.body && req.body.code) || '').trim();
+  const imageData = req.body && req.body.imageData;
 
   if (!title || !code) {
     return res.status(400).json({ ok: false, message: 'กรุณาใส่ชื่อสคริปและโค้ดสคริป' });
