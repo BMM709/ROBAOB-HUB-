@@ -385,23 +385,48 @@
     document.getElementById('backToScriptsBtn').addEventListener('click', () => switchView('scripts'));
 
     document.getElementById('sendEmailToDevBtn').addEventListener('click', async () => {
+      const btn = document.getElementById('sendEmailToDevBtn');
       const guestEmail = document.getElementById('guestEmailInput').value.trim();
       const status = document.getElementById('sendEmailStatus');
-      const res = await fetch('/api/guest/request', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ guestEmail, questsCompleted }),
-      });
-      const data = await res.json();
-      if (res.ok && data.ok) {
-        status.textContent = data.message || '[ส่งแล้ว]';
-        currentRequestId = data.requestId;
-        document.getElementById('checkingEmailText').textContent = `กำลังตรวจสอบว่าส่งอีเมลมายัง ${guestEmail}....`;
-        document.getElementById('emailArrivedStatus').textContent = '';
-        showDevStep('devStepWaitCode');
-        startPollingEmailStatus();
-      } else {
-        status.textContent = data.message || 'ส่งอีเมลไม่สำเร็จ';
+
+      if (!questsCompleted) {
+        status.textContent = 'ทำภารกิจให้ครบ 5 ก่อน';
+        return;
+      }
+      if (!guestEmail || !guestEmail.includes('@')) {
+        status.textContent = 'ใส่อีเมลให้ถูกต้อง';
+        return;
+      }
+
+      btn.disabled = true;
+      status.textContent = 'กำลังส่ง...';
+
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 20000);
+
+      try {
+        const res = await fetch('/api/guest/request', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ guestEmail, questsCompleted }),
+          signal: controller.signal,
+        });
+        const data = await res.json();
+        if (res.ok && data.ok) {
+          status.textContent = data.message || '[ส่งแล้ว]';
+          currentRequestId = data.requestId;
+          document.getElementById('checkingEmailText').textContent = `กำลังตรวจสอบว่าส่งอีเมลมายัง ${guestEmail}....`;
+          document.getElementById('emailArrivedStatus').textContent = '';
+          showDevStep('devStepWaitCode');
+          startPollingEmailStatus();
+        } else {
+          status.textContent = data.message || 'ส่งอีเมลไม่สำเร็จ';
+        }
+      } catch (err) {
+        status.textContent = err && err.name === 'AbortError' ? 'หมดเวลาเชื่อมต่อ (Timeout)' : 'เชื่อมต่อเซิร์ฟเวอร์ไม่ได้';
+      } finally {
+        clearTimeout(timer);
+        btn.disabled = false;
       }
     });
 
