@@ -1,0 +1,519 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ROBAOB HUB</title>
+  <style>
+    :root {
+      --black: #0a0a0a; --black-soft: #141414; --gray-dark: #1f1f1f;
+      --gray-mid: #2e2e2e; --gray-line: #3d3d3d; --gray-muted: #9a9a9a;
+      --gray-light: #d4d4d4; --white-soft: #ededed;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; min-height: 100vh; background: var(--black); color: var(--white-soft);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Noto Sans Thai", monospace;
+    }
+    .topbar {
+      position: sticky; top: 0; z-index: 40; height: 54px; display: flex; align-items: center;
+      justify-content: space-between; gap: 10px; padding: 0 14px; background: var(--black-soft);
+      border-bottom: 1px solid var(--gray-line);
+    }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; }
+    .brand img { width: 30px; height: 30px; border-radius: 4px; object-fit: cover; border: 1px solid var(--gray-line); }
+    .hamburger {
+      width: 40px; height: 34px; border-radius: 4px; border: 1px solid var(--gray-line);
+      background: var(--gray-dark); color: var(--white-soft); font-size: 18px; cursor: pointer;
+    }
+    .drawer-backdrop { position: fixed; inset: 0; z-index: 50; background: rgba(0,0,0,0.65); display: none; }
+    .drawer-backdrop.open { display: block; }
+    .drawer {
+      position: fixed; top: 0; left: 0; bottom: 0; width: 260px; z-index: 60;
+      background: var(--black-soft); border-right: 1px solid var(--gray-line);
+      transform: translateX(-100%); transition: transform 0.2s ease; padding: 14px;
+    }
+    .drawer.open { transform: translateX(0); }
+    .drawer-head {
+      display: flex; align-items: center; justify-content: space-between;
+      padding-bottom: 12px; border-bottom: 1px solid var(--gray-line); font-weight: 700;
+    }
+    .drawer-head-left { display: flex; align-items: center; gap: 10px; }
+    .drawer-head img { width: 26px; height: 26px; border-radius: 4px; object-fit: cover; }
+    .drawer-close {
+      width: 28px; height: 28px; border: 1px solid var(--gray-line); border-radius: 4px;
+      background: var(--gray-dark); color: var(--gray-light); cursor: pointer; font-family: inherit;
+    }
+    .drawer-nav { display: flex; flex-direction: column; gap: 4px; margin-top: 12px; }
+    .drawer-btn {
+      width: 100%; text-align: left; padding: 10px 12px; border: 1px solid transparent;
+      border-radius: 4px; background: transparent; color: var(--gray-light);
+      font-family: inherit; font-size: 13px; cursor: pointer;
+    }
+    .drawer-btn:hover, .drawer-btn.active { background: var(--gray-dark); color: var(--white-soft); border-color: var(--gray-line); }
+    .drawer-divider { height: 1px; background: var(--gray-mid); margin: 4px 0; }
+    .container { max-width: 820px; margin: 24px auto; padding: 0 16px 56px; }
+    .view { display: none; }
+    .view.active { display: block; }
+    .page-title { margin: 0 0 14px; padding-bottom: 10px; border-bottom: 1px solid var(--gray-mid); font-size: 18px; font-weight: 700; }
+    .block { background: var(--black-soft); border: 1px solid var(--gray-mid); border-radius: 4px; padding: 14px; margin-bottom: 12px; }
+    .block-title { font-size: 14px; font-weight: 700; color: var(--gray-light); margin-bottom: 8px; }
+    .muted { font-size: 13px; color: var(--gray-muted); line-height: 1.65; }
+    .list-dev { margin: 8px 0 0; padding-left: 18px; font-size: 13px; color: var(--gray-light); line-height: 1.9; }
+    .quest-list { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
+    .quest-item {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      padding: 10px 12px; border-radius: 4px; background: var(--gray-dark); border: 1px solid var(--gray-mid);
+      font-size: 13px;
+    }
+    .quest-badge { padding: 3px 8px; border-radius: 4px; border: 1px solid var(--gray-line); background: var(--black-soft); font-size: 12px; }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+    input[type="text"], input[type="password"], input[type="email"], input[type="file"], textarea {
+      width: 100%; padding: 10px 12px; border-radius: 4px; border: 1px solid var(--gray-line);
+      background: var(--gray-dark); color: var(--white-soft); font-family: inherit; font-size: 13px; margin-top: 6px;
+    }
+    .row input, .row textarea { flex: 1; min-width: 170px; margin-top: 0; }
+    button.btn-primary {
+      padding: 10px 14px; border-radius: 4px; border: 1px solid var(--gray-light);
+      background: var(--gray-light); color: var(--black); font-family: inherit; font-size: 13px; font-weight: 700; cursor: pointer;
+    }
+    button.btn-gray {
+      padding: 10px 14px; border-radius: 4px; border: 1px solid var(--gray-line);
+      background: var(--gray-dark); color: var(--gray-light); font-family: inherit; font-size: 13px; cursor: pointer;
+    }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    .status-msg { margin-top: 8px; font-size: 12px; color: var(--gray-light); min-height: 18px; }
+    .script-card {
+      display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+      background: var(--gray-dark); border: 1px solid var(--gray-mid); border-radius: 4px; padding: 10px; margin-top: 8px;
+    }
+    .script-card img { width: 84px; height: 64px; object-fit: cover; border-radius: 4px; border: 1px solid var(--gray-line); }
+    .script-card-title { flex: 1; min-width: 140px; font-weight: 700; font-size: 14px; }
+    .preview-img { margin-top: 8px; max-width: 240px; max-height: 150px; object-fit: cover; border-radius: 4px; border: 1px solid var(--gray-line); display: none; }
+    .detail-img { width: 100%; max-height: 280px; object-fit: cover; border-radius: 4px; border: 1px solid var(--gray-line); margin-bottom: 12px; }
+    .script-box {
+      width: 100%; padding: 10px 12px; border-radius: 4px; border: 1px solid var(--gray-line);
+      background: var(--black); color: var(--gray-light); font-family: inherit; font-size: 12px; margin-top: 6px;
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <img src="https://cdn.phototourl.com/anon/2027-01-01-fd89ffad-ac07-47e9-9915-a02bd2d9f218.png" alt="ROBAOB HUB" />
+      <span>ROBAOB HUB</span>
+    </div>
+    <button class="hamburger" id="menuBtn" type="button" aria-label="เปิดเมนู">☰</button>
+  </header>
+
+  <div class="drawer-backdrop" id="backdrop"></div>
+  <aside class="drawer" id="drawer">
+    <div class="drawer-head">
+      <div class="drawer-head-left">
+        <img src="https://cdn.phototourl.com/anon/2027-01-01-fd89ffad-ac07-47e9-9915-a02bd2d9f218.png" alt="ROBAOB HUB" />
+        <span>ROBAOB HUB</span>
+      </div>
+      <button class="drawer-close" id="drawerCloseBtn" type="button">×</button>
+    </div>
+    <nav class="drawer-nav">
+      <button class="drawer-btn active" data-view="home" type="button">หน้าหลัก</button>
+      <div class="drawer-divider"></div>
+      <button class="drawer-btn" data-view="scripts" type="button">สคริป</button>
+      <div class="drawer-divider"></div>
+      <button class="drawer-btn" data-view="dev" type="button">นักพัฒนา</button>
+    </nav>
+  </aside>
+
+  <main class="container">
+    <section class="view active" id="view-home">
+      <h1 class="page-title">หน้าหลัก</h1>
+      <div class="block">
+        <div class="block-title" id="homeScriptCount">สคริปที่มี 0</div>
+        <div class="muted">กำลังพัฒนาสคริปอยู่โปรดรอ</div>
+      </div>
+      <div class="block">
+        <div class="block-title">สคริปต์ที่กำลังพัฒนา</div>
+        <ul class="list-dev">
+          <li>การต่อสู้ระเบิดเวลา</li>
+          <li>การอยู่รอดของคนพเนจร</li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="view" id="view-scripts">
+      <h1 class="page-title">สคริป</h1>
+      <div class="block">
+        <div class="block-title" id="scriptsHeaderCount">สคริปต์ที่มีอยู่ตอนนี้: 0</div>
+        <div class="muted" id="scriptsEmptyNote">ยังไม่มีสคริปต์</div>
+        <div id="scriptsList"></div>
+      </div>
+    </section>
+
+    <section class="view" id="view-receive">
+      <h1 class="page-title">รับสคริป</h1>
+      <div class="block">
+        <img id="detailImg" class="detail-img" src="" alt="" />
+        <div class="block-title" id="detailTitle"></div>
+        <div class="muted" id="detailDesc"></div>
+        <div style="margin-top: 12px;">
+          <div class="block-title">สคริป:[]</div>
+          <textarea id="detailCode" class="script-box" rows="6" readonly></textarea>
+        </div>
+        <div class="row">
+          <button class="btn-primary" id="copyScriptBtn" type="button">รับสคริป</button>
+          <button class="btn-gray" id="backToScriptsBtn" type="button">กลับไปหน้าสคริป</button>
+        </div>
+        <div class="status-msg" id="copyStatus"></div>
+      </div>
+    </section>
+
+    <section class="view" id="view-dev">
+      <h1 class="page-title">นักพัฒนา</h1>
+
+      <div class="block" id="devStepQuests">
+        <div class="block-title">ทำภารกิจให้ครบ 5</div>
+        <div class="muted" id="questProgressText">0/5</div>
+        <div class="quest-list">
+          <div class="quest-item"><span>1. อยู่หน้าเว็บให้ครบ 10 วิ</span><span class="quest-badge" id="q1">0/10s</span></div>
+          <div class="quest-item"><span>2. อยู่หน้าเว็บให้ครบ 15 วิ</span><span class="quest-badge" id="q2">0/15s</span></div>
+          <div class="quest-item"><span>3. อยู่หน้าเว็บให้ครบ 21 วิ</span><span class="quest-badge" id="q3">0/21s</span></div>
+          <div class="quest-item"><span>4. อยู่หน้าเว็บให้ครบ 28 วิ</span><span class="quest-badge" id="q4">0/28s</span></div>
+          <div class="quest-item"><span>5. อยู่หน้าเว็บให้ครบ 32 วิ</span><span class="quest-badge" id="q5">0/32s</span></div>
+        </div>
+        <div class="row" style="margin-top: 12px;">
+          <button class="btn-primary" id="randomSafeSiteBtn" type="button">เข้าเว็บไซต์</button>
+          <button class="btn-primary" id="nextToEmailBtn" type="button" disabled>ถัดไป [ล็อก]</button>
+        </div>
+        <div class="status-msg" id="questStatus"></div>
+
+        <div style="margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--gray-mid);">
+          <div class="row">
+            <input type="password" id="devPassInput" placeholder="คีย์นักพัฒนา" />
+            <button class="btn-gray" id="devVerifyBtn" type="button">ยืนยัน</button>
+          </div>
+          <div class="row">
+            <input type="text" id="guestCodeGateInput" placeholder="GUEST-FREE-..." />
+            <button class="btn-gray" id="guestCodeGateBtn" type="button">ยืนยันรหัสแขก</button>
+          </div>
+          <div class="status-msg" id="directAuthStatus"></div>
+        </div>
+      </div>
+
+      <div class="block" id="devStepEmail" style="display: none;">
+        <div class="block-title">ใส่อีเมล์ของคุณ</div>
+        <div class="row">
+          <input type="email" id="guestEmailInput" placeholder="ใส่อีเมล์ของคุณ" />
+          <button class="btn-primary" id="sendEmailToDevBtn" type="button">ส่งอีเมลไปยัง นักพัฒนา</button>
+        </div>
+        <div class="status-msg" id="sendEmailStatus"></div>
+        <div class="row">
+          <button class="btn-gray" id="backToQuestsBtn" type="button">ย้อนกลับ</button>
+        </div>
+      </div>
+
+      <div class="block" id="devStepWaitCode" style="display: none;">
+        <div class="block-title">รอรหัสจากผู้พัฒนา</div>
+        <div class="muted" id="checkingEmailText">กำลังตรวจสอบว่าส่งอีเมลมายัง....</div>
+        <div class="status-msg" id="emailArrivedStatus"></div>
+        <div class="row">
+          <input type="text" id="guestCodeInput" placeholder="ใส่รหัส" />
+          <button class="btn-primary" id="guestCodeVerifyBtn" type="button">ยืนยัน</button>
+        </div>
+        <div class="status-msg" id="guestCodeStatus"></div>
+      </div>
+
+      <div class="block" id="devStepPanel" style="display: none;">
+        <div class="block-title" id="devRoleTitle">หน้าหลักพัฒนา</div>
+        <div class="muted" id="devRoleNote"></div>
+
+        <div id="addScriptForm" style="display: none; margin-top: 14px;">
+          <div class="block-title">เพิ่มสคริป</div>
+          <input type="file" id="scriptImageFile" accept="image/*" />
+          <img id="scriptImagePreview" class="preview-img" alt="ตัวอย่างรูปสคริป" />
+          <input type="text" id="scriptTitleInput" placeholder="ใส่ชื่อสคริป" />
+          <textarea id="scriptDescInput" rows="2" placeholder="ใส่คำอธิบายสคริป"></textarea>
+          <textarea id="scriptCodeInput" rows="5" placeholder="ใส่สคริป"></textarea>
+          <div class="row">
+            <button class="btn-primary" id="addScriptBtn" type="button">เพิ่มสคริป</button>
+          </div>
+          <div class="status-msg" id="addScriptStatus"></div>
+        </div>
+
+        <div class="row" style="margin-top: 14px;">
+          <button class="btn-gray" id="logoutDevBtn" type="button">ออกจากหน้าพัฒนา</button>
+        </div>
+      </div>
+    </section>
+  </main>
+  <script>
+    const drawer = document.getElementById('drawer');
+    const backdrop = document.getElementById('backdrop');
+    const menuBtn = document.getElementById('menuBtn');
+    const drawerCloseBtn = document.getElementById('drawerCloseBtn');
+
+    const QUEST_TARGETS = [10, 15, 21, 28, 32];
+    const SAFE_SITES = [
+      { name: 'Roblox Creator Hub', url: 'https://create.roblox.com/' },
+      { name: 'MDN Web Docs', url: 'https://developer.mozilla.org/' },
+      { name: 'GitHub Docs', url: 'https://docs.github.com/' },
+      { name: 'Render Docs', url: 'https://render.com/docs' },
+    ];
+
+    let elapsedSeconds = 0;
+    let questsCompleted = false;
+    let currentRole = null;
+    let currentDevKey = '';
+    let uploadedImageData = '';
+    let cachedScripts = [];
+    let currentRequestId = '';
+    let pollTimer = null;
+
+    function toggleDrawer(open) {
+      drawer.classList.toggle('open', open);
+      backdrop.classList.toggle('open', open);
+    }
+    menuBtn.addEventListener('click', () => toggleDrawer(true));
+    drawerCloseBtn.addEventListener('click', () => toggleDrawer(false));
+    backdrop.addEventListener('click', () => toggleDrawer(false));
+
+    function switchView(viewName) {
+      document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+      const target = document.getElementById('view-' + viewName);
+      if (target) target.classList.add('active');
+      document.querySelectorAll('.drawer-btn').forEach(btn => btn.classList.toggle('active', btn.dataset.view === viewName));
+      toggleDrawer(false);
+    }
+    document.querySelectorAll('.drawer-btn').forEach(btn => btn.addEventListener('click', () => switchView(btn.dataset.view)));
+
+    function showDevStep(stepId) {
+      ['devStepQuests', 'devStepEmail', 'devStepWaitCode', 'devStepPanel'].forEach(id => {
+        document.getElementById(id).style.display = id === stepId ? 'block' : 'none';
+      });
+    }
+
+    function updateQuestsUI() {
+      let doneCount = 0;
+      QUEST_TARGETS.forEach((sec, idx) => {
+        const badge = document.getElementById('q' + (idx + 1));
+        if (!badge) return;
+        if (elapsedSeconds >= sec) {
+          doneCount++;
+          badge.textContent = `เสร็จสิ้น (${sec}s)`;
+        } else {
+          badge.textContent = `${elapsedSeconds}/${sec}s`;
+        }
+      });
+      questsCompleted = doneCount === QUEST_TARGETS.length;
+      document.getElementById('questProgressText').textContent = `${doneCount}/5 (${elapsedSeconds}s)`;
+      const nextBtn = document.getElementById('nextToEmailBtn');
+      nextBtn.disabled = !questsCompleted;
+      nextBtn.textContent = questsCompleted ? 'ถัดไป' : 'ถัดไป [ล็อก]';
+    }
+
+    setInterval(() => {
+      if (!document.hidden) {
+        elapsedSeconds += 1;
+        updateQuestsUI();
+      }
+    }, 1000);
+    updateQuestsUI();
+
+    document.getElementById('randomSafeSiteBtn').addEventListener('click', () => {
+      const pick = SAFE_SITES[Math.floor(Math.random() * SAFE_SITES.length)];
+      window.open(pick.url, '_blank', 'noopener,noreferrer');
+      document.getElementById('questStatus').textContent = pick.name;
+    });
+
+    document.getElementById('nextToEmailBtn').addEventListener('click', () => {
+      if (!questsCompleted) return;
+      showDevStep('devStepEmail');
+    });
+    document.getElementById('backToQuestsBtn').addEventListener('click', () => showDevStep('devStepQuests'));
+
+    function escapeHtml(text) {
+      return String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    function openReceivePage(scriptId) {
+      const item = cachedScripts.find(s => s.id === scriptId);
+      if (!item) return;
+      document.getElementById('detailImg').src = item.imageData;
+      document.getElementById('detailTitle').textContent = item.title;
+      document.getElementById('detailDesc').textContent = item.description || '';
+      document.getElementById('detailCode').value = item.code;
+      document.getElementById('copyStatus').textContent = '';
+      switchView('receive');
+    }
+
+    function renderScripts(scripts) {
+      cachedScripts = scripts;
+      const count = scripts.length;
+      document.getElementById('homeScriptCount').textContent = `สคริปที่มี ${count}`;
+      document.getElementById('scriptsHeaderCount').textContent = `สคริปต์ที่มีอยู่ตอนนี้: ${count}`;
+      document.getElementById('scriptsEmptyNote').style.display = count ? 'none' : 'block';
+
+      const listEl = document.getElementById('scriptsList');
+      listEl.innerHTML = scripts.map(s => `
+        <div class="script-card">
+          <img src="${escapeHtml(s.imageData)}" alt="${escapeHtml(s.title)}" />
+          <div class="script-card-title">${escapeHtml(s.title)}</div>
+          <button class="btn-primary" type="button" data-receive="${escapeHtml(s.id)}">รับสคริป</button>
+        </div>
+      `).join('');
+
+      listEl.querySelectorAll('[data-receive]').forEach(btn => {
+        btn.addEventListener('click', () => openReceivePage(btn.dataset.receive));
+      });
+    }
+
+    async function loadScripts() {
+      try {
+        const res = await fetch('/api/scripts');
+        const data = await res.json();
+        if (data.ok) renderScripts(data.scripts || []);
+      } catch {}
+    }
+
+    document.getElementById('copyScriptBtn').addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(document.getElementById('detailCode').value);
+        document.getElementById('copyStatus').textContent = 'รับสคริปแล้ว';
+      } catch {
+        document.getElementById('copyStatus').textContent = 'คัดลอกไม่ได้';
+      }
+    });
+    document.getElementById('backToScriptsBtn').addEventListener('click', () => switchView('scripts'));
+
+    document.getElementById('sendEmailToDevBtn').addEventListener('click', async () => {
+      const guestEmail = document.getElementById('guestEmailInput').value.trim();
+      const status = document.getElementById('sendEmailStatus');
+      const res = await fetch('/api/guest/request', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ guestEmail, questsCompleted }),
+      });
+      const data = await res.json();
+      if (res.ok && data.ok) {
+        status.textContent = data.message || '[ส่งแล้ว]';
+        currentRequestId = data.requestId;
+        document.getElementById('checkingEmailText').textContent = `กำลังตรวจสอบว่าส่งอีเมลมายัง ${guestEmail}....`;
+        document.getElementById('emailArrivedStatus').textContent = '';
+        showDevStep('devStepWaitCode');
+        startPollingEmailStatus();
+      } else {
+        status.textContent = data.message || 'ส่งอีเมลไม่สำเร็จ';
+      }
+    });
+
+    function startPollingEmailStatus() {
+      if (pollTimer) clearInterval(pollTimer);
+      pollTimer = setInterval(async () => {
+        if (!currentRequestId) return;
+        try {
+          const res = await fetch(`/api/guest/status/${currentRequestId}`);
+          const data = await res.json();
+          if (data.ok && data.arrived) {
+            document.getElementById('emailArrivedStatus').textContent = 'อีเมล์มาถึงแลัวไปดูเลย!';
+            clearInterval(pollTimer);
+          }
+        } catch {}
+      }, 3000);
+    }
+
+    function enterDevPanel(role, devKey = '') {
+      currentRole = role;
+      currentDevKey = devKey;
+      const isDev = role === 'developer';
+      document.getElementById('addScriptForm').style.display = isDev ? 'block' : 'none';
+      document.getElementById('devRoleTitle').textContent = isDev ? 'หน้าหลักพัฒนา' : 'โหมดแขก';
+      document.getElementById('devRoleNote').textContent = isDev ? '' : 'ดูได้อย่างเดียว';
+      showDevStep('devStepPanel');
+    }
+
+    document.getElementById('devVerifyBtn').addEventListener('click', async () => {
+      const password = document.getElementById('devPassInput').value.trim();
+      const status = document.getElementById('directAuthStatus');
+      const res = await fetch('/api/dev-login', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password }),
+      });
+      const data = await res.json();
+      status.textContent = data.message || '';
+      if (res.ok && data.ok) enterDevPanel('developer', password);
+    });
+
+    async function verifyGuestCode(code, statusEl) {
+      const res = await fetch('/api/guest/verify', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code }),
+      });
+      const data = await res.json();
+      statusEl.textContent = data.message || '';
+      if (res.ok && data.ok) enterDevPanel('guest_readonly', '');
+    }
+
+    document.getElementById('guestCodeGateBtn').addEventListener('click', () => {
+      verifyGuestCode(document.getElementById('guestCodeGateInput').value.trim(), document.getElementById('directAuthStatus'));
+    });
+
+    document.getElementById('guestCodeVerifyBtn').addEventListener('click', () => {
+      verifyGuestCode(document.getElementById('guestCodeInput').value.trim(), document.getElementById('guestCodeStatus'));
+    });
+
+    document.getElementById('logoutDevBtn').addEventListener('click', () => {
+      currentRole = null;
+      currentDevKey = '';
+      showDevStep('devStepQuests');
+    });
+
+    document.getElementById('scriptImageFile').addEventListener('change', (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      if (file.size > 999 * 1024 * 1024) {
+        document.getElementById('addScriptStatus').textContent = 'ไม่เกิน 999 MB';
+        e.target.value = '';
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = () => {
+        uploadedImageData = String(reader.result || '');
+        const img = document.getElementById('scriptImagePreview');
+        img.src = uploadedImageData;
+        img.style.display = 'block';
+      };
+      reader.readAsDataURL(file);
+    });
+
+    document.getElementById('addScriptBtn').addEventListener('click', async () => {
+      const status = document.getElementById('addScriptStatus');
+      if (currentRole !== 'developer') {
+        status.textContent = 'เฉพาะนักพัฒนา';
+        return;
+      }
+      const payload = {
+        devKey: currentDevKey,
+        imageData: uploadedImageData,
+        title: document.getElementById('scriptTitleInput').value.trim(),
+        description: document.getElementById('scriptDescInput').value.trim(),
+        code: document.getElementById('scriptCodeInput').value.trim(),
+      };
+      const res = await fetch('/api/scripts', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload),
+      });
+      const data = await res.json();
+      status.textContent = data.message || '';
+      if (res.ok && data.ok) {
+        uploadedImageData = '';
+        document.getElementById('scriptImageFile').value = '';
+        document.getElementById('scriptImagePreview').style.display = 'none';
+        document.getElementById('scriptTitleInput').value = '';
+        document.getElementById('scriptDescInput').value = '';
+        document.getElementById('scriptCodeInput').value = '';
+        await loadScripts();
+        switchView('scripts');
+      }
+    });
+
+    loadScripts();
+    setInterval(loadScripts, 15000);
+  </script>
+</body>
+</html>
