@@ -77,37 +77,32 @@ app.post('/api/guest/request', async (req, res) => {
   const devEmail = (process.env.DEV_EMAIL || DEV_EMAIL).trim();
   const fromUser = (process.env.GMAIL_USER || '').trim();
 
-  try {
-    await transporter.sendMail({
-      from: `"ROBAOB HUB API" <${fromUser}>`,
-      to: devEmail,
-      subject: `[ROBAOB HUB] ยืนยันการเป็น แขก ของผู้ใช้อีเมล์ ${guestEmail}`,
-      html: `
-        <div style="font-family: monospace; background: #0a0a0a; color: #ededed; padding: 20px; border: 1px solid #3d3d3d;">
-          <h2>ROBAOB HUB</h2>
-          <p>ยืนยันการเป็น แขก ของผู้ใช้อีเมล์ <strong>${guestEmail}</strong></p>
-          <p>คำขอรหัส</p>
-          <p style="margin-top: 20px;">
-            <a href="${replyLink}" style="background: #d4d4d4; color: #0a0a0a; padding: 10px 16px; text-decoration: none; border-radius: 4px; font-weight: bold;">
-              เปิดหน้าตอบกลับและส่งรหัส
-            </a>
-          </p>
-        </div>
-      `,
-    });
+  res.json({
+    ok: true,
+    requestId,
+    maskedEmail: 'abos*********',
+    message: '[ส่งแล้ว]',
+  });
 
-    return res.json({
-      ok: true,
-      requestId,
-      maskedEmail: 'abos*********',
-      message: '[ส่งแล้ว]',
-    });
-  } catch (err) {
-    pendingRequests.delete(requestId);
+  transporter.sendMail({
+    from: `"ROBAOB HUB API" <${fromUser}>`,
+    to: devEmail,
+    subject: `[ROBAOB HUB] ยืนยันการเป็น แขก ของผู้ใช้อีเมล์ ${guestEmail}`,
+    html: `
+      <div style="font-family: monospace; background: #0a0a0a; color: #ededed; padding: 20px; border: 1px solid #3d3d3d;">
+        <h2>ROBAOB HUB</h2>
+        <p>ยืนยันการเป็น แขก ของผู้ใช้อีเมล์ <strong>${guestEmail}</strong></p>
+        <p>คำขอรหัส</p>
+        <p style="margin-top: 20px;">
+          <a href="${replyLink}" style="background: #d4d4d4; color: #0a0a0a; padding: 10px 16px; text-decoration: none; border-radius: 4px; font-weight: bold;">
+            เปิดหน้าตอบกลับและส่งรหัส
+          </a>
+        </p>
+      </div>
+    `,
+  }).catch((err) => {
     console.error('Mail error:', err && err.code, err && err.message);
-    const code = err && err.code ? ` (${err.code})` : '';
-    return res.status(500).json({ ok: false, message: `ส่งอีเมลไม่สำเร็จ${code}` });
-  }
+  });
 });
 
 app.get('/api/guest/status/:requestId', (req, res) => {
@@ -190,26 +185,24 @@ app.post('/api/dev/reply/:id', async (req, res) => {
 
   const fromUser = (process.env.GMAIL_USER || '').trim();
 
-  try {
-    await transporter.sendMail({
-      from: `"ROBAOB HUB" <${fromUser}>`,
-      to: data.guestEmail,
-      subject: '[ROBAOB HUB] รหัสยืนยันแขกของคุณ',
-      html: `
-        <div style="font-family: monospace; background: #0a0a0a; color: #ededed; padding: 20px; border: 1px solid #3d3d3d;">
-          <h2>ROBAOB HUB</h2>
-          <p>${message}</p>
-          <p style="font-size: 16px; background: #1f1f1f; padding: 12px; border-radius: 4px;">
-            <strong>รหัสยืนยัน:</strong> <span>${fullCode}</span>
-          </p>
-        </div>
-      `,
-    });
-    res.send(`<h2 style="font-family:monospace;text-align:center;margin-top:40px;">ส่งอีเมลไปยัง ${data.guestEmail} เรียบร้อยแล้ว!</h2>`);
-  } catch (err) {
-    console.error(err);
-    res.status(500).send('ส่งอีเมลให้แขกไม่สำเร็จ');
-  }
+  res.send(`<h2 style="font-family:monospace;text-align:center;margin-top:40px;">ส่งอีเมลไปยัง ${data.guestEmail} เรียบร้อยแล้ว!</h2>`);
+
+  transporter.sendMail({
+    from: `"ROBAOB HUB" <${fromUser}>`,
+    to: data.guestEmail,
+    subject: '[ROBAOB HUB] รหัสยืนยันแขกของคุณ',
+    html: `
+      <div style="font-family: monospace; background: #0a0a0a; color: #ededed; padding: 20px; border: 1px solid #3d3d3d;">
+        <h2>ROBAOB HUB</h2>
+        <p>${message}</p>
+        <p style="font-size: 16px; background: #1f1f1f; padding: 12px; border-radius: 4px;">
+          <strong>รหัสยืนยัน:</strong> <span>${fullCode}</span>
+        </p>
+      </div>
+    `,
+  }).catch((err) => {
+    console.error('Reply mail error:', err && err.code, err && err.message);
+  });
 });
 
 app.post('/api/guest/verify', (req, res) => {
