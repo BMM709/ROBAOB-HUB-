@@ -1,5 +1,4 @@
 const express = require('express');
-const nodemailer = require('nodemailer');
 const path = require('path');
 const crypto = require('crypto');
 
@@ -10,70 +9,34 @@ app.use(express.static(path.join(__dirname, 'public')));
 
 const PORT = process.env.PORT || 3000;
 const DEV_PASSWORD = (process.env.DEV_PASSWORD || 'Developer_gm_19581123456789').trim();
-const DEV_EMAIL = (process.env.DEV_EMAIL || 'aboshopza@gmail.com').trim();
 
-const pendingRequests = new Map();
-const approvedCodes = new Map();
 const scriptsStore = [];
+const onlineClients = new Map(); // clientId -> { lastSeen, resList }
+const ONLINE_TTL_MS = 35000;
 
-function createMailTransporter() {
-  const user = (process.env.GMAIL_USER || '').trim();
-  const pass = (process.env.GMAIL_APP_PASSWORD || '').replace(/\s+/g, '');
-  if (!user || !pass) return null;
-
-  return nodemailer.createTransport({
-    host: 'smtp.gmail.com',
-    port: 465,
-    secure: true,
-    connectionTimeout: 12000,
-    greetingTimeout: 12000,
-    socketTimeout: 15000,
-    auth: { user, pass },
-  });
-}
-
-async function sendMailViaApiOrSmtp({ to, subject, html }) {
-  const resendKey = (process.env.RESEND_API_KEY || '').trim();
-  const mailFrom = (process.env.MAIL_FROM || process.env.GMAIL_USER || 'onboarding@resend.dev').trim();
-
-  if (resendKey) {
-    const res = await fetch('https://api.resend.com/emails', {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${resendKey}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        from: mailFrom,
-        to: [to],
-        subject,
-        html,
-      }),
-    });
-
-    if (!res.ok) {
-      const text = await res.text();
-      throw new Error(`RESEND_${res.status}: ${text}`);
+function pruneExpiredClients() {
+  const now = Date.now();
+  for (const [id, entry] of onlineClients.entries()) {
+    if (now - entry.lastSeen > ONLINE_TTL_MS) {
+      onlineClients.delete(id);
     }
-    return;
   }
-
-  const transporter = createMailTransporter();
-  if (!transporter) {
-    throw new Error('NO_MAIL_CONFIG');
-  }
-
-  await transporter.sendMail({
-    from: `"ROBAOB HUB API" <${mailFrom}>`,
-    to,
-    subject,
-    html,
-  });
 }
 
-function isGuestFreeCode(code) {
-  return /^(GUEST|GUST)_FREE_\d+$/i.test(code) || /^GUEST-FREE-\d+$/i.test(code);
+function broadcastOnlineCount() {
+  pruneExpiredClients();
+  const count = onlineClients.size;
+  const payload = `data: ${JSON.stringify({ online: count })}\n\n`;
+  for (const entry of onlineClients.values()) {
+    for (const res of entry.resList) {
+      try {
+        res.write(payload);
+      } catch {}
+    }
+  }
 }
+
+setInterval(broadcastOnlineCount, 15000);
 
 function isSafeImageDataUrl(val) {
   return typeof val === 'string' && /^data:image\/[a-zA-Z0-9.+-]+;base64,/i.test(val);
@@ -83,6 +46,58 @@ app.get('/healthz', (req, res) => {
   res.status(200).json({ ok: true });
 });
 
+app.post('/api/online/heartbeat', (req, res) => {
+  const clientId = String((req.body && req.body.clientId) || '').trim().slice(0, 80);
+  if (!clientId) {
+    return res.status(400).json({ ok: false, message: 'missing clientId' });
+  }
+  const existing = onlineClients.get(clientId) || { lastSeen: Date.now(), resList: new Set() };
+  existing.lastSeen = Date.now();
+  onlineClients.set(clientId, existing);
+  pruneExpiredClients();
+  return res.json({ ok: true, online: onlineClients.size });
+});
+
+app.get('/api/online/stream', (req, res) => {
+  const clientId = String((req.query && req.query.clientId) || '').trim().slice(0, 80);
+  if (!clientId) {
+    return res.status(400).end();
+  }
+
+  res.setHeader('Content-Type', 'text/event-stream');
+  res.setHeader('Cache-Control', 'no-cache');
+  res.setHeader('Connection', 'keep-alive');
+  res.flushHeaders?.();
+
+  const existing = onlineClients.get(clientId) || { lastSeen: Date.now(), resList: new Set() };
+  existing.lastSeen = Date.now();
+  existing.resList.add(res);
+  onlineClients.set(clientId, existing);
+
+  pruneExpiredClients();
+  res.write(`data: ${JSON.stringify({ online: onlineClients.size })}\n\n`);
+
+  const keepAlive = setInterval(() => {
+    const entry = onlineClients.get(clientId);
+    if (entry) entry.lastSeen = Date.now();
+    try {
+      res.write(': ping\n\n');
+    } catch {}
+  }, 20000);
+
+  req.on('close', () => {
+    clearInterval(keepAlive);
+    const entry = onlineClients.get(clientId);
+    if (entry) {
+      entry.resList.delete(res);
+      if (entry.resList.size === 0) {
+        onlineClients.delete(clientId);
+      }
+    }
+    broadcastOnlineCount();
+  });
+});
+
 app.post('/api/dev-login', (req, res) => {
   const password = String((req.body && req.body.password) || '').trim();
   const expected = (process.env.DEV_PASSWORD || DEV_PASSWORD).trim();
@@ -90,170 +105,6 @@ app.post('/api/dev-login', (req, res) => {
     return res.json({ ok: true, role: 'developer', message: 'เข้าสู่ระบบนักพัฒนาสำเร็จ' });
   }
   return res.status(401).json({ ok: false, message: 'รหัสนักพัฒนาไม่ถูกต้อง' });
-});
-
-app.post('/api/guest/request', async (req, res) => {
-  const guestEmail = String((req.body && req.body.guestEmail) || '').trim();
-  const questsCompleted = Boolean(req.body && req.body.questsCompleted);
-
-  if (!questsCompleted) {
-    return res.status(400).json({ ok: false, message: 'ทำภารกิจให้ครบ 5 ก่อน (32s)' });
-  }
-  if (!guestEmail || !guestEmail.includes('@')) {
-    return res.status(400).json({ ok: false, message: 'ใส่อีเมลให้ถูกต้อง' });
-  }
-
-  const requestId = crypto.randomBytes(8).toString('hex');
-  pendingRequests.set(requestId, { guestEmail, status: 'pending', code: '', message: '' });
-
-  const baseUrl = `${req.protocol}://${req.get('host')}`;
-  const replyLink = `${baseUrl}/dev-reply/${requestId}`;
-  const devEmail = (process.env.DEV_EMAIL || DEV_EMAIL).trim();
-
-  try {
-    await sendMailViaApiOrSmtp({
-      to: devEmail,
-      subject: `[ROBAOB HUB] ยืนยันการเป็น แขก ของผู้ใช้อีเมล์ ${guestEmail}`,
-      html: `
-        <div style="font-family: monospace; background: #0a0a0a; color: #ededed; padding: 20px; border: 1px solid #3d3d3d;">
-          <h2>ROBAOB HUB</h2>
-          <p>ยืนยันการเป็น แขก ของผู้ใช้อีเมล์ <strong>${guestEmail}</strong></p>
-          <p>คำขอรหัส</p>
-          <p style="margin-top: 20px;">
-            <a href="${replyLink}" style="background: #d4d4d4; color: #0a0a0a; padding: 10px 16px; text-decoration: none; border-radius: 4px; font-weight: bold;">
-              เปิดหน้าตอบกลับและส่งรหัส
-            </a>
-          </p>
-        </div>
-      `,
-    });
-
-    return res.json({
-      ok: true,
-      requestId,
-      maskedEmail: 'abos*********',
-      message: '[ส่งแล้ว]',
-    });
-  } catch (err) {
-    pendingRequests.delete(requestId);
-    console.error('Mail error:', err && err.message);
-    return res.status(500).json({ ok: false, message: 'ส่งอีเมลไม่สำเร็จ (ตรวจสอบ RESEND_API_KEY หรือ SMTP)' });
-  }
-});
-
-app.get('/api/guest/status/:requestId', (req, res) => {
-  const data = pendingRequests.get(req.params.requestId);
-  if (!data) {
-    return res.status(404).json({ ok: false, status: 'not_found' });
-  }
-  return res.json({
-    ok: true,
-    status: data.status,
-    guestEmail: data.guestEmail,
-    arrived: data.status === 'replied',
-  });
-});
-
-app.get('/dev-reply/:id', (req, res) => {
-  const data = pendingRequests.get(req.params.id);
-  if (!data) {
-    return res.status(404).send('<h2 style="font-family:monospace">ไม่พบคำขอนี้หรือหมดอายุแล้ว</h2>');
-  }
-  res.send(`
-    <!DOCTYPE html>
-    <html lang="th">
-    <head>
-      <meta charset="UTF-8" />
-      <title>ตอบกลับแขก | ROBAOB HUB</title>
-      <style>
-        body { background:#0a0a0a; color:#ededed; font-family:monospace; padding:24px; }
-        .box { max-width:480px; margin:40px auto; background:#141414; border:1px solid #3d3d3d; border-radius:4px; padding:20px; }
-        input, textarea { width:100%; box-sizing:border-box; padding:10px; margin:8px 0 14px; background:#1f1f1f; color:#fff; border:1px solid #3d3d3d; border-radius:4px; font-family:monospace; }
-        .prefix-row { display:flex; align-items:center; gap:6px; margin:8px 0 14px; }
-        .prefix { padding:10px; background:#262626; border:1px solid #3d3d3d; border-radius:4px; }
-        .prefix-row input { margin:0; }
-        button { width:100%; padding:10px; background:#d4d4d4; color:#0a0a0a; border:none; border-radius:4px; cursor:pointer; font-family:monospace; font-weight:bold; }
-      </style>
-    </head>
-    <body>
-      <div class="box">
-        <h3 style="margin-top:0;">ยืนยันการเป็น แขก ของผู้ใช้อีเมล์ ${data.guestEmail}</h3>
-        <p>คำขอรหัส</p>
-        <form method="POST" action="/api/dev/reply/${req.params.id}">
-          <label>รหัสแขก:</label>
-          <div class="prefix-row">
-            <span class="prefix">GUST_FREE_</span>
-            <input type="text" name="codeSuffix" placeholder="ใส่รหัส" required />
-          </div>
-          <label>ข้อความเพิ่มเติม:</label>
-          <textarea name="message" rows="2" placeholder="ส่งรหัสยืนยันแขกเรียบร้อยแล้ว"></textarea>
-          <p><strong>ส่งอีเมลไปยัง</strong> ${data.guestEmail}</p>
-          <button type="submit">ส่งอีเมลไปยัง ${data.guestEmail}</button>
-        </form>
-      </div>
-    </body>
-    </html>
-  `);
-});
-
-app.post('/api/dev/reply/:id', async (req, res) => {
-  const data = pendingRequests.get(req.params.id);
-  if (!data) return res.status(404).send('ไม่พบคำขอ');
-
-  const suffix = String((req.body && (req.body.codeSuffix || req.body.code)) || '')
-    .trim()
-    .replace(/^GUST_FREE_/i, '');
-  const fullCode = `GUST_FREE_${suffix}`;
-  const message = String((req.body && req.body.message) || 'คำขอของคุณได้รับการยืนยันแล้ว');
-
-  approvedCodes.set(fullCode, {
-    guestEmail: data.guestEmail,
-    expiresAt: Date.now() + 24 * 60 * 60 * 1000,
-  });
-  data.status = 'replied';
-  data.code = fullCode;
-  data.message = message;
-
-  try {
-    await sendMailViaApiOrSmtp({
-      to: data.guestEmail,
-      subject: '[ROBAOB HUB] รหัสยืนยันแขกของคุณ',
-      html: `
-        <div style="font-family: monospace; background: #0a0a0a; color: #ededed; padding: 20px; border: 1px solid #3d3d3d;">
-          <h2>ROBAOB HUB</h2>
-          <p>${message}</p>
-          <p style="font-size: 16px; background: #1f1f1f; padding: 12px; border-radius: 4px;">
-            <strong>รหัสยืนยัน:</strong> <span>${fullCode}</span>
-          </p>
-        </div>
-      `,
-    });
-    res.send(`<h2 style="font-family:monospace;text-align:center;margin-top:40px;">ส่งอีเมลไปยัง ${data.guestEmail} เรียบร้อยแล้ว!</h2>`);
-  } catch (err) {
-    console.error('Reply mail error:', err && err.message);
-    res.status(500).send('ส่งอีเมลให้แขกไม่สำเร็จ');
-  }
-});
-
-app.post('/api/guest/verify', (req, res) => {
-  const cleanCode = String((req.body && req.body.code) || '').trim();
-  if (isGuestFreeCode(cleanCode)) {
-    return res.json({
-      ok: true,
-      role: 'guest_readonly',
-      message: 'ยืนยันรหัสแขกสำเร็จ (ดูได้อย่างเดียว)',
-    });
-  }
-
-  const entry = approvedCodes.get(cleanCode);
-  if (entry && entry.expiresAt > Date.now()) {
-    return res.json({
-      ok: true,
-      role: 'guest_readonly',
-      message: 'ยืนยันรหัสแขกสำเร็จ (ดูได้อย่างเดียว)',
-    });
-  }
-  return res.status(401).json({ ok: false, message: 'รหัสยืนยันไม่ถูกต้องหรือหมดอายุ' });
 });
 
 app.get('/api/scripts', (req, res) => {
