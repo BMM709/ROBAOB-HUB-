@@ -32,6 +32,45 @@ function createMailTransporter() {
   });
 }
 
+async function sendMailViaApiOrSmtp({ to, subject, html }) {
+  const resendKey = (process.env.RESEND_API_KEY || '').trim();
+  const mailFrom = (process.env.MAIL_FROM || process.env.GMAIL_USER || 'onboarding@resend.dev').trim();
+
+  if (resendKey) {
+    const res = await fetch('https://api.resend.com/emails', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${resendKey}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        from: mailFrom,
+        to: [to],
+        subject,
+        html,
+      }),
+    });
+
+    if (!res.ok) {
+      const text = await res.text();
+      throw new Error(`RESEND_${res.status}: ${text}`);
+    }
+    return;
+  }
+
+  const transporter = createMailTransporter();
+  if (!transporter) {
+    throw new Error('NO_MAIL_CONFIG');
+  }
+
+  await transporter.sendMail({
+    from: `"ROBAOB HUB API" <${mailFrom}>`,
+    to,
+    subject,
+    html,
+  });
+}
+
 function isGuestFreeCode(code) {
   return /^(GUEST|GUST)_FREE_\d+$/i.test(code) || /^GUEST-FREE-\d+$/i.test(code);
 }
@@ -64,45 +103,42 @@ app.post('/api/guest/request', async (req, res) => {
     return res.status(400).json({ ok: false, message: 'ใส่อีเมลให้ถูกต้อง' });
   }
 
-  const transporter = createMailTransporter();
-  if (!transporter) {
-    return res.status(500).json({ ok: false, message: 'ยังไม่ได้ตั้งค่า GMAIL_USER หรือ GMAIL_APP_PASSWORD' });
-  }
-
   const requestId = crypto.randomBytes(8).toString('hex');
   pendingRequests.set(requestId, { guestEmail, status: 'pending', code: '', message: '' });
 
   const baseUrl = `${req.protocol}://${req.get('host')}`;
   const replyLink = `${baseUrl}/dev-reply/${requestId}`;
   const devEmail = (process.env.DEV_EMAIL || DEV_EMAIL).trim();
-  const fromUser = (process.env.GMAIL_USER || '').trim();
 
-  res.json({
-    ok: true,
-    requestId,
-    maskedEmail: 'abos*********',
-    message: '[ส่งแล้ว]',
-  });
+  try {
+    await sendMailViaApiOrSmtp({
+      to: devEmail,
+      subject: `[ROBAOB HUB] ยืนยันการเป็น แขก ของผู้ใช้อีเมล์ ${guestEmail}`,
+      html: `
+        <div style="font-family: monospace; background: #0a0a0a; color: #ededed; padding: 20px; border: 1px solid #3d3d3d;">
+          <h2>ROBAOB HUB</h2>
+          <p>ยืนยันการเป็น แขก ของผู้ใช้อีเมล์ <strong>${guestEmail}</strong></p>
+          <p>คำขอรหัส</p>
+          <p style="margin-top: 20px;">
+            <a href="${replyLink}" style="background: #d4d4d4; color: #0a0a0a; padding: 10px 16px; text-decoration: none; border-radius: 4px; font-weight: bold;">
+              เปิดหน้าตอบกลับและส่งรหัส
+            </a>
+          </p>
+        </div>
+      `,
+    });
 
-  transporter.sendMail({
-    from: `"ROBAOB HUB API" <${fromUser}>`,
-    to: devEmail,
-    subject: `[ROBAOB HUB] ยืนยันการเป็น แขก ของผู้ใช้อีเมล์ ${guestEmail}`,
-    html: `
-      <div style="font-family: monospace; background: #0a0a0a; color: #ededed; padding: 20px; border: 1px solid #3d3d3d;">
-        <h2>ROBAOB HUB</h2>
-        <p>ยืนยันการเป็น แขก ของผู้ใช้อีเมล์ <strong>${guestEmail}</strong></p>
-        <p>คำขอรหัส</p>
-        <p style="margin-top: 20px;">
-          <a href="${replyLink}" style="background: #d4d4d4; color: #0a0a0a; padding: 10px 16px; text-decoration: none; border-radius: 4px; font-weight: bold;">
-            เปิดหน้าตอบกลับและส่งรหัส
-          </a>
-        </p>
-      </div>
-    `,
-  }).catch((err) => {
-    console.error('Mail error:', err && err.code, err && err.message);
-  });
+    return res.json({
+      ok: true,
+      requestId,
+      maskedEmail: 'abos*********',
+      message: '[ส่งแล้ว]',
+    });
+  } catch (err) {
+    pendingRequests.delete(requestId);
+    console.error('Mail error:', err && err.message);
+    return res.status(500).json({ ok: false, message: 'ส่งอีเมลไม่สำเร็จ (ตรวจสอบ RESEND_API_KEY หรือ SMTP)' });
+  }
 });
 
 app.get('/api/guest/status/:requestId', (req, res) => {
@@ -178,31 +214,25 @@ app.post('/api/dev/reply/:id', async (req, res) => {
   data.code = fullCode;
   data.message = message;
 
-  const transporter = createMailTransporter();
-  if (!transporter) {
-    return res.status(500).send('ยังไม่ได้ตั้งค่า GMAIL_USER หรือ GMAIL_APP_PASSWORD');
+  try {
+    await sendMailViaApiOrSmtp({
+      to: data.guestEmail,
+      subject: '[ROBAOB HUB] รหัสยืนยันแขกของคุณ',
+      html: `
+        <div style="font-family: monospace; background: #0a0a0a; color: #ededed; padding: 20px; border: 1px solid #3d3d3d;">
+          <h2>ROBAOB HUB</h2>
+          <p>${message}</p>
+          <p style="font-size: 16px; background: #1f1f1f; padding: 12px; border-radius: 4px;">
+            <strong>รหัสยืนยัน:</strong> <span>${fullCode}</span>
+          </p>
+        </div>
+      `,
+    });
+    res.send(`<h2 style="font-family:monospace;text-align:center;margin-top:40px;">ส่งอีเมลไปยัง ${data.guestEmail} เรียบร้อยแล้ว!</h2>`);
+  } catch (err) {
+    console.error('Reply mail error:', err && err.message);
+    res.status(500).send('ส่งอีเมลให้แขกไม่สำเร็จ');
   }
-
-  const fromUser = (process.env.GMAIL_USER || '').trim();
-
-  res.send(`<h2 style="font-family:monospace;text-align:center;margin-top:40px;">ส่งอีเมลไปยัง ${data.guestEmail} เรียบร้อยแล้ว!</h2>`);
-
-  transporter.sendMail({
-    from: `"ROBAOB HUB" <${fromUser}>`,
-    to: data.guestEmail,
-    subject: '[ROBAOB HUB] รหัสยืนยันแขกของคุณ',
-    html: `
-      <div style="font-family: monospace; background: #0a0a0a; color: #ededed; padding: 20px; border: 1px solid #3d3d3d;">
-        <h2>ROBAOB HUB</h2>
-        <p>${message}</p>
-        <p style="font-size: 16px; background: #1f1f1f; padding: 12px; border-radius: 4px;">
-          <strong>รหัสยืนยัน:</strong> <span>${fullCode}</span>
-        </p>
-      </div>
-    `,
-  }).catch((err) => {
-    console.error('Reply mail error:', err && err.code, err && err.message);
-  });
 });
 
 app.post('/api/guest/verify', (req, res) => {
