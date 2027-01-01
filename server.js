@@ -11,23 +11,29 @@ app.use(express.static(path.join(__dirname, 'public')));
 const PORT = process.env.PORT || 3000;
 const DEV_PASSWORD = process.env.DEV_PASSWORD || 'Developer_gm_19581123456789';
 const DEV_EMAIL = process.env.DEV_EMAIL || 'aboshopza@gmail.com';
-const GMAIL_USER = process.env.GMAIL_USER;
-const GMAIL_APP_PASSWORD = process.env.GMAIL_APP_PASSWORD;
 
 const pendingRequests = new Map();
 const approvedCodes = new Map();
 const scriptsStore = [];
 
-const transporter = nodemailer.createTransport({
-  service: 'gmail',
-  auth: {
-    user: GMAIL_USER,
-    pass: GMAIL_APP_PASSWORD,
-  },
-});
+function createMailTransporter() {
+  const user = (process.env.GMAIL_USER || '').trim();
+  const pass = (process.env.GMAIL_APP_PASSWORD || '').replace(/\s+/g, '');
+  if (!user || !pass) return null;
+
+  return nodemailer.createTransport({
+    host: 'smtp.gmail.com',
+    port: 465,
+    secure: true,
+    connectionTimeout: 12000,
+    greetingTimeout: 12000,
+    socketTimeout: 15000,
+    auth: { user, pass },
+  });
+}
 
 function isGuestFreeCode(code) {
-  return /^(GUEST|GUST)_FREE_\d+$/i.test(code) || /^GUEST-FREE-\d+$/i.test(code);
+  return /^(GUEST|GUST)_FREE_\d+$/i.test(code) \vert{}\vert{} /^GUEST-FREE-\d+$/i.test(code);
 }
 
 function isSafeImageDataUrl(val) {
@@ -36,19 +42,27 @@ function isSafeImageDataUrl(val) {
 
 app.post('/api/dev-login', (req, res) => {
   const password = (req.body.password || '').trim();
-  if (password === DEV_PASSWORD) {
+  const expected = (process.env.DEV_PASSWORD || DEV_PASSWORD).trim();
+  if (password === expected) {
     return res.json({ ok: true, role: 'developer', message: 'เข้าสู่ระบบนักพัฒนาสำเร็จ' });
   }
   return res.status(401).json({ ok: false, message: 'รหัสนักพัฒนาไม่ถูกต้อง' });
 });
 
 app.post('/api/guest/request', async (req, res) => {
-  const { guestEmail, questsCompleted } = req.body;
+  const guestEmail = (req.body.guestEmail || '').trim();
+  const questsCompleted = Boolean(req.body.questsCompleted);
+
   if (!questsCompleted) {
-    return res.status(400).json({ ok: false, message: 'กรุณาทำภารกิจให้ครบ 5 ก่อน' });
+    return res.status(400).json({ ok: false, message: 'ทำภารกิจให้ครบ 5 ก่อน (32s)' });
   }
   if (!guestEmail || !guestEmail.includes('@')) {
-    return res.status(400).json({ ok: false, message: 'กรุณากรอกอีเมลให้ถูกต้อง' });
+    return res.status(400).json({ ok: false, message: 'ใส่อีเมลให้ถูกต้อง' });
+  }
+
+  const transporter = createMailTransporter();
+  if (!transporter) {
+    return res.status(500).json({ ok: false, message: 'ยังไม่ได้ตั้งค่า GMAIL_USER หรือ GMAIL_APP_PASSWORD' });
   }
 
   const requestId = crypto.randomBytes(8).toString('hex');
@@ -56,11 +70,13 @@ app.post('/api/guest/request', async (req, res) => {
 
   const baseUrl = `${req.protocol}://${req.get('host')}`;
   const replyLink = `${baseUrl}/dev-reply/${requestId}`;
+  const devEmail = (process.env.DEV_EMAIL || DEV_EMAIL).trim();
+  const fromUser = (process.env.GMAIL_USER || '').trim();
 
   try {
     await transporter.sendMail({
-      from: `"ROBAOB HUB API" <${GMAIL_USER}>`,
-      to: DEV_EMAIL,
+      from: `"ROBAOB HUB API" <${fromUser}>`,
+      to: devEmail,
       subject: `[ROBAOB HUB] ยืนยันการเป็น แขก ของผู้ใช้อีเมล์ ${guestEmail}`,
       html: `
         <div style="font-family: monospace; background: #0a0a0a; color: #ededed; padding: 20px; border: 1px solid #3d3d3d;">
@@ -83,8 +99,10 @@ app.post('/api/guest/request', async (req, res) => {
       message: '[ส่งแล้ว]',
     });
   } catch (err) {
-    console.error('Mail error:', err);
-    return res.status(500).json({ ok: false, message: 'ส่งอีเมลไม่สำเร็จ กรุณาตรวจสอบการตั้งค่า SMTP' });
+    pendingRequests.delete(requestId);
+    console.error('Mail error:', err && err.code, err && err.message);
+    const code = err && err.code ? ` (${err.code})` : '';
+    return res.status(500).json({ ok: false, message: `ส่งอีเมลไม่สำเร็จ${code}` });
   }
 });
 
@@ -159,9 +177,16 @@ app.post('/api/dev/reply/:id', async (req, res) => {
   data.code = fullCode;
   data.message = message;
 
+  const transporter = createMailTransporter();
+  if (!transporter) {
+    return res.status(500).send('ยังไม่ได้ตั้งค่า GMAIL_USER หรือ GMAIL_APP_PASSWORD');
+  }
+
+  const fromUser = (process.env.GMAIL_USER || '').trim();
+
   try {
     await transporter.sendMail({
-      from: `"ROBAOB HUB" <${GMAIL_USER}>`,
+      from: `"ROBAOB HUB" <${fromUser}>`,
       to: data.guestEmail,
       subject: '[ROBAOB HUB] รหัสยืนยันแขกของคุณ',
       html: `
@@ -208,7 +233,8 @@ app.get('/api/scripts', (req, res) => {
 
 app.post('/api/scripts', (req, res) => {
   const devKey = (req.body.devKey || '').trim();
-  if (devKey !== DEV_PASSWORD) {
+  const expected = (process.env.DEV_PASSWORD || DEV_PASSWORD).trim();
+  if (devKey !== expected) {
     return res.status(403).json({ ok: false, message: 'เฉพาะนักพัฒนาเท่านั้นที่เพิ่มสคริปได้' });
   }
 
