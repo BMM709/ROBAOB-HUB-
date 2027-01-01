@@ -60,15 +60,29 @@
     .block-title { font-size: 14px; font-weight: 700; color: var(--gray-light); margin-bottom: 8px; }
     .muted { font-size: 13px; color: var(--gray-muted); line-height: 1.65; }
     .list-dev { margin: 8px 0 0; padding-left: 18px; font-size: 13px; color: var(--gray-light); line-height: 1.9; }
-    .quest-list { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
-    .quest-item {
-      display: flex; align-items: center; justify-content: space-between; gap: 10px;
-      padding: 10px 12px; border-radius: 4px; background: var(--gray-dark); border: 1px solid var(--gray-mid);
-      font-size: 13px;
+    .list-num { margin: 8px 0 0; padding-left: 20px; font-size: 13px; color: var(--gray-light); line-height: 1.9; }
+    .social-card {
+      display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+      background: var(--gray-dark); border: 1px solid var(--gray-mid);
+      border-radius: 4px; padding: 12px; margin-top: 10px;
     }
-    .quest-badge { padding: 3px 8px; border-radius: 4px; border: 1px solid var(--gray-line); background: var(--black-soft); font-size: 12px; }
+    .social-avatar {
+      width: 52px; height: 52px; border-radius: 4px; object-fit: cover;
+      border: 1px solid var(--gray-line); background: var(--black-soft);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 12px; font-weight: 700; color: var(--gray-light); flex-shrink: 0;
+    }
+    .social-info { flex: 1; min-width: 170px; }
+    .social-title { font-size: 14px; font-weight: 700; color: var(--white-soft); }
+    .social-sub { font-size: 12px; color: var(--gray-muted); margin-top: 4px; }
+    .btn-link {
+      display: inline-flex; align-items: center; justify-content: center;
+      padding: 10px 14px; border-radius: 4px; border: 1px solid var(--gray-light);
+      background: var(--gray-light); color: var(--black); text-decoration: none;
+      font-family: inherit; font-size: 13px; font-weight: 700; cursor: pointer;
+    }
     .row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
-    input[type="text"], input[type="password"], input[type="email"], input[type="file"], textarea {
+    input[type="password"], input[type="text"], input[type="search"], input[type="file"], textarea {
       width: 100%; padding: 10px 12px; border-radius: 4px; border: 1px solid var(--gray-line);
       background: var(--gray-dark); color: var(--white-soft); font-family: inherit; font-size: 13px; margin-top: 6px;
     }
@@ -83,6 +97,18 @@
     }
     button:disabled { opacity: 0.45; cursor: not-allowed; }
     .status-msg { margin-top: 8px; font-size: 12px; color: var(--gray-light); min-height: 18px; }
+    .top-search-list { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+    .top-search-item {
+      width: 100%; text-align: left; padding: 9px 12px; border-radius: 4px;
+      border: 1px solid var(--gray-mid); background: var(--gray-dark); color: var(--white-soft);
+      font-family: inherit; font-size: 13px; cursor: pointer;
+    }
+    .top-search-item:hover { border-color: var(--gray-line); background: #262626; }
+    .setting-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+      padding: 10px 12px; border-radius: 4px; background: var(--gray-dark); border: 1px solid var(--gray-mid);
+      margin-top: 8px; font-size: 13px;
+    }
     .script-card {
       display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
       background: var(--gray-dark); border: 1px solid var(--gray-mid); border-radius: 4px; padding: 10px; margin-top: 8px;
@@ -120,6 +146,8 @@
       <div class="drawer-divider"></div>
       <button class="drawer-btn" data-view="scripts" type="button">สคริป</button>
       <div class="drawer-divider"></div>
+      <button class="drawer-btn" data-view="settings" type="button">ตั้งค่า</button>
+      <div class="drawer-divider"></div>
       <button class="drawer-btn" data-view="dev" type="button">นักพัฒนา</button>
     </nav>
   </aside>
@@ -127,10 +155,37 @@
   <main class="container">
     <section class="view active" id="view-home">
       <h1 class="page-title">หน้าหลัก</h1>
+
+      <div class="block">
+        <div class="block-title">เว็บไซต์นี้สำหรับค่าย ROBAOB HUB ทั้งสคริปของค่ายนี้</div>
+        <div class="muted">รวมสคริปต์และช่องทางติดตามอย่างเป็นทางการของค่าย ROBAOB HUB</div>
+      </div>
+
+      <div class="block">
+        <div class="social-card">
+          <div class="social-avatar">DC</div>
+          <div class="social-info">
+            <div class="social-title">Discord ROBAOB HUB</div>
+            <div class="social-sub">ชุมชนและอัปเดตสคริปต์ของค่าย</div>
+          </div>
+          <button class="btn-gray" type="button" disabled>เข้าดิสเลย [รอ]</button>
+        </div>
+
+        <div class="social-card">
+          <img class="social-avatar" src="https://cdn.phototourl.com/anon/2027-01-01-fd89ffad-ac07-47e9-9915-a02bd2d9f218.png" alt="TikTok ROBAOB" />
+          <div class="social-info">
+            <div class="social-title">ติดตาม ROBAOB ในติดต็อก</div>
+            <div class="social-sub">@baurop4</div>
+          </div>
+          <a class="btn-link" href="https://tiktok.com/@baurop4" target="_blank" rel="noopener noreferrer">ติดตามเลย</a>
+        </div>
+      </div>
+
       <div class="block">
         <div class="block-title" id="homeScriptCount">สคริปที่มี 0</div>
         <div class="muted">กำลังพัฒนาสคริปอยู่โปรดรอ</div>
       </div>
+
       <div class="block">
         <div class="block-title">สคริปต์ที่กำลังพัฒนา</div>
         <ul class="list-dev">
@@ -138,14 +193,65 @@
           <li>การอยู่รอดของคนพเนจร</li>
         </ul>
       </div>
+
+      <div class="block">
+        <div class="block-title">สคริปอยู่ระหว่างการพัฒนา โดยมี 3 แมพ ดังนี้</div>
+        <ol class="list-num">
+          <li>การต่อสู่ระเบิดเวลา</li>
+          <li>สงครามอุโมงค์</li>
+          <li>การอยู่รอดของคนพเนจร</li>
+        </ol>
+      </div>
     </section>
 
     <section class="view" id="view-scripts">
       <h1 class="page-title">สคริป</h1>
+
+      <div class="block">
+        <div class="block-title">ค้นหาสคริป</div>
+        <div class="row">
+          <input type="search" id="scriptSearchInput" placeholder="พิมพ์ชื่อหรือคำอธิบายสคริป..." />
+          <button class="btn-primary" id="searchScriptBtn" type="button">ค้นหาเลย</button>
+          <button class="btn-gray" id="clearSearchBtn" type="button">ล้าง</button>
+        </div>
+        <div class="status-msg" id="searchStatus"></div>
+
+        <div id="topSearchesBlock" style="margin-top: 12px;">
+          <div class="block-title">การค้นหามากที่สุด</div>
+          <div class="top-search-list" id="topSearchesList"></div>
+        </div>
+      </div>
+
       <div class="block">
         <div class="block-title" id="scriptsHeaderCount">สคริปต์ที่มีอยู่ตอนนี้: 0</div>
         <div class="muted" id="scriptsEmptyNote">ยังไม่มีสคริปต์</div>
         <div id="scriptsList"></div>
+      </div>
+    </section>
+
+    <section class="view" id="view-settings">
+      <h1 class="page-title">ตั้งค่า</h1>
+
+      <div class="block">
+        <div class="block-title" id="onlineUsersText">ผู้ใช้ที่ออนไลน์ 0</div>
+        <div class="muted" id="onlineStreamStatus">สถานะการเชื่อมต่อ: กำลังเชื่อม...</div>
+      </div>
+
+      <div class="block">
+        <div class="block-title">ตัวเลือกเพิ่มเติม</div>
+        <div class="setting-row">
+          <span>แสดงอันดับการค้นหามากที่สุด (ท็อบ 1-3)</span>
+          <button class="btn-gray" id="toggleTopSearchBtn" type="button">เปิดอยู่</button>
+        </div>
+        <div class="setting-row">
+          <span>อัปเดตรายการสคริปต์จากเซิร์ฟเวอร์</span>
+          <button class="btn-primary" id="refreshScriptsBtn" type="button">รีเฟรชตอนนี้</button>
+        </div>
+        <div class="setting-row">
+          <span>ล้างประวัติการค้นหาที่จำไว้</span>
+          <button class="btn-gray" id="clearSearchHistoryBtn" type="button">ล้างประวัติ</button>
+        </div>
+        <div class="status-msg" id="settingsStatus"></div>
       </div>
     </section>
 
@@ -170,63 +276,19 @@
     <section class="view" id="view-dev">
       <h1 class="page-title">นักพัฒนา</h1>
 
-      <div class="block" id="devStepQuests">
-        <div class="block-title">ทำภารกิจให้ครบ 5</div>
-        <div class="muted" id="questProgressText">0/5</div>
-        <div class="quest-list">
-          <div class="quest-item"><span>1. อยู่หน้าเว็บให้ครบ 10 วิ</span><span class="quest-badge" id="q1">0/10s</span></div>
-          <div class="quest-item"><span>2. อยู่หน้าเว็บให้ครบ 15 วิ</span><span class="quest-badge" id="q2">0/15s</span></div>
-          <div class="quest-item"><span>3. อยู่หน้าเว็บให้ครบ 21 วิ</span><span class="quest-badge" id="q3">0/21s</span></div>
-          <div class="quest-item"><span>4. อยู่หน้าเว็บให้ครบ 28 วิ</span><span class="quest-badge" id="q4">0/28s</span></div>
-          <div class="quest-item"><span>5. อยู่หน้าเว็บให้ครบ 32 วิ</span><span class="quest-badge" id="q5">0/32s</span></div>
+      <div class="block" id="devAuthBox">
+        <div class="block-title">รหัสยืนยันนักพัฒนา</div>
+        <div class="row">
+          <input type="password" id="devPassInput" placeholder="ใส่รหัส" />
+          <button class="btn-primary" id="devVerifyBtn" type="button">ยืนยัน</button>
         </div>
-        <div class="row" style="margin-top: 12px;">
-          <button class="btn-primary" id="randomSafeSiteBtn" type="button">เข้าเว็บไซต์</button>
-          <button class="btn-primary" id="nextToEmailBtn" type="button" disabled>ถัดไป [ล็อก]</button>
-        </div>
-        <div class="status-msg" id="questStatus"></div>
-
-        <div style="margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--gray-mid);">
-          <div class="row">
-            <input type="password" id="devPassInput" placeholder="คีย์นักพัฒนา" />
-            <button class="btn-gray" id="devVerifyBtn" type="button">ยืนยัน</button>
-          </div>
-          <div class="row">
-            <input type="text" id="guestCodeGateInput" placeholder="GUEST-FREE-..." />
-            <button class="btn-gray" id="guestCodeGateBtn" type="button">ยืนยันรหัสแขก</button>
-          </div>
-          <div class="status-msg" id="directAuthStatus"></div>
-        </div>
+        <div class="status-msg" id="devAuthStatus"></div>
       </div>
 
-      <div class="block" id="devStepEmail" style="display: none;">
-        <div class="block-title">ใส่อีเมล์ของคุณ</div>
-        <div class="row">
-          <input type="email" id="guestEmailInput" placeholder="ใส่อีเมล์ของคุณ" />
-          <button class="btn-primary" id="sendEmailToDevBtn" type="button">ส่งอีเมลไปยัง นักพัฒนา</button>
-        </div>
-        <div class="status-msg" id="sendEmailStatus"></div>
-        <div class="row">
-          <button class="btn-gray" id="backToQuestsBtn" type="button">ย้อนกลับ</button>
-        </div>
-      </div>
+      <div class="block" id="devPanelBox" style="display: none;">
+        <div class="block-title">หน้าหลักพัฒนา</div>
 
-      <div class="block" id="devStepWaitCode" style="display: none;">
-        <div class="block-title">รอรหัสจากผู้พัฒนา</div>
-        <div class="muted" id="checkingEmailText">กำลังตรวจสอบว่าส่งอีเมลมายัง....</div>
-        <div class="status-msg" id="emailArrivedStatus"></div>
-        <div class="row">
-          <input type="text" id="guestCodeInput" placeholder="ใส่รหัส" />
-          <button class="btn-primary" id="guestCodeVerifyBtn" type="button">ยืนยัน</button>
-        </div>
-        <div class="status-msg" id="guestCodeStatus"></div>
-      </div>
-
-      <div class="block" id="devStepPanel" style="display: none;">
-        <div class="block-title" id="devRoleTitle">หน้าหลักพัฒนา</div>
-        <div class="muted" id="devRoleNote"></div>
-
-        <div id="addScriptForm" style="display: none; margin-top: 14px;">
+        <div id="addScriptForm" style="margin-top: 12px;">
           <div class="block-title">เพิ่มสคริป</div>
           <input type="file" id="scriptImageFile" accept="image/*" />
           <img id="scriptImagePreview" class="preview-img" alt="ตัวอย่างรูปสคริป" />
@@ -246,27 +308,34 @@
     </section>
   </main>
   <script>
+    const SEARCH_STORAGE_KEY = 'robaob_search_counts_v1';
+    const SHOW_TOP_KEY = 'robaob_show_top_search_v1';
+    const ONLINE_CLIENT_KEY = 'robaob_online_client_id_v1';
+
     const drawer = document.getElementById('drawer');
     const backdrop = document.getElementById('backdrop');
     const menuBtn = document.getElementById('menuBtn');
     const drawerCloseBtn = document.getElementById('drawerCloseBtn');
 
-    const QUEST_TARGETS = [10, 15, 21, 28, 32];
-    const SAFE_SITES = [
-      { name: 'Roblox Creator Hub', url: 'https://create.roblox.com/' },
-      { name: 'MDN Web Docs', url: 'https://developer.mozilla.org/' },
-      { name: 'GitHub Docs', url: 'https://docs.github.com/' },
-      { name: 'Render Docs', url: 'https://render.com/docs' },
-    ];
-
-    let elapsedSeconds = 0;
-    let questsCompleted = false;
-    let currentRole = null;
     let currentDevKey = '';
     let uploadedImageData = '';
     let cachedScripts = [];
-    let currentRequestId = '';
-    let pollTimer = null;
+    let activeSearchQuery = '';
+    let showTopSearch = true;
+
+    function getClientId() {
+      try {
+        let id = sessionStorage.getItem(ONLINE_CLIENT_KEY);
+        if (!id) {
+          id = (crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2) + Date.now());
+          sessionStorage.setItem(ONLINE_CLIENT_KEY, id);
+        }
+        return id;
+      } catch {
+        return String(Date.now()) + '-' + Math.random().toString(36).slice(2);
+      }
+    }
+    const clientId = getClientId();
 
     function toggleDrawer(open) {
       drawer.classList.toggle('open', open);
@@ -285,53 +354,134 @@
     }
     document.querySelectorAll('.drawer-btn').forEach(btn => btn.addEventListener('click', () => switchView(btn.dataset.view)));
 
-    function showDevStep(stepId) {
-      ['devStepQuests', 'devStepEmail', 'devStepWaitCode', 'devStepPanel'].forEach(id => {
-        document.getElementById(id).style.display = id === stepId ? 'block' : 'none';
-      });
-    }
-
-    function updateQuestsUI() {
-      let doneCount = 0;
-      QUEST_TARGETS.forEach((sec, idx) => {
-        const badge = document.getElementById('q' + (idx + 1));
-        if (!badge) return;
-        if (elapsedSeconds >= sec) {
-          doneCount++;
-          badge.textContent = `เสร็จสิ้น (${sec}s)`;
-        } else {
-          badge.textContent = `${elapsedSeconds}/${sec}s`;
-        }
-      });
-      questsCompleted = doneCount === QUEST_TARGETS.length;
-      document.getElementById('questProgressText').textContent = `${doneCount}/5 (${elapsedSeconds}s)`;
-      const nextBtn = document.getElementById('nextToEmailBtn');
-      nextBtn.disabled = !questsCompleted;
-      nextBtn.textContent = questsCompleted ? 'ถัดไป' : 'ถัดไป [ล็อก]';
-    }
-
-    setInterval(() => {
-      if (!document.hidden) {
-        elapsedSeconds += 1;
-        updateQuestsUI();
-      }
-    }, 1000);
-    updateQuestsUI();
-
-    document.getElementById('randomSafeSiteBtn').addEventListener('click', () => {
-      const pick = SAFE_SITES[Math.floor(Math.random() * SAFE_SITES.length)];
-      window.open(pick.url, '_blank', 'noopener,noreferrer');
-      document.getElementById('questStatus').textContent = pick.name;
-    });
-
-    document.getElementById('nextToEmailBtn').addEventListener('click', () => {
-      if (!questsCompleted) return;
-      showDevStep('devStepEmail');
-    });
-    document.getElementById('backToQuestsBtn').addEventListener('click', () => showDevStep('devStepQuests'));
-
     function escapeHtml(text) {
       return String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    function updateOnlineUI(count, statusText) {
+      const safeCount = Math.max(0, Number(count) || 0);
+      document.getElementById('onlineUsersText').textContent = `ผู้ใช้ที่ออนไลน์ ${safeCount}`;
+      if (statusText) {
+        document.getElementById('onlineStreamStatus').textContent = statusText;
+      }
+    }
+
+    async function sendHeartbeat() {
+      try {
+        const res = await fetch('/api/online/heartbeat', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ clientId }),
+        });
+        const data = await res.json();
+        if (res.ok && data.ok) {
+          updateOnlineUI(data.online);
+        }
+      } catch {}
+    }
+
+    function initOnlineStream() {
+      sendHeartbeat();
+      if (typeof EventSource !== 'undefined') {
+        const es = new EventSource(`/api/online/stream?clientId=${encodeURIComponent(clientId)}`);
+        es.onmessage = (event) => {
+          try {
+            const payload = JSON.parse(event.data);
+            if (typeof payload.online === 'number') {
+              updateOnlineUI(payload.online, 'สถานะการเชื่อมต่อ: ออนไลน์เรียลไทม์');
+            }
+          } catch {}
+        };
+        es.onerror = () => {
+          updateOnlineUI(document.getElementById('onlineUsersText').textContent.replace(/\D+/g, '') || 0, 'สถานะการเชื่อมต่อ: กำลังเชื่อมใหม่...');
+        };
+      }
+      setInterval(sendHeartbeat, 15000);
+    }
+
+    function loadShowTopPreference() {
+      try {
+        const raw = localStorage.getItem(SHOW_TOP_KEY);
+        showTopSearch = raw === null ? true : raw === '1';
+      } catch {
+        showTopSearch = true;
+      }
+      applyTopSearchVisibility();
+    }
+
+    function applyTopSearchVisibility() {
+      document.getElementById('topSearchesBlock').style.display = showTopSearch ? 'block' : 'none';
+      document.getElementById('toggleTopSearchBtn').textContent = showTopSearch ? 'เปิดอยู่' : 'ปิดอยู่';
+    }
+
+    document.getElementById('toggleTopSearchBtn').addEventListener('click', () => {
+      showTopSearch = !showTopSearch;
+      try { localStorage.setItem(SHOW_TOP_KEY, showTopSearch ? '1' : '0'); } catch {}
+      applyTopSearchVisibility();
+      document.getElementById('settingsStatus').textContent = showTopSearch ? 'แสดงอันดับการค้นหามากที่สุดแล้ว' : 'ซ่อนอันดับการค้นหามากที่สุดแล้ว';
+    });
+
+    document.getElementById('refreshScriptsBtn').addEventListener('click', async () => {
+      await loadScripts();
+      document.getElementById('settingsStatus').textContent = 'รีเฟรชรายการสคริปต์แล้ว';
+    });
+
+    document.getElementById('clearSearchHistoryBtn').addEventListener('click', () => {
+      try { localStorage.removeItem(SEARCH_STORAGE_KEY); } catch {}
+      renderTopSearches();
+      document.getElementById('settingsStatus').textContent = 'ล้างประวัติการค้นหาเรียบร้อย';
+    });
+
+    function loadSearchCounts() {
+      try {
+        const raw = localStorage.getItem(SEARCH_STORAGE_KEY);
+        const parsed = raw ? JSON.parse(raw) : {};
+        return parsed && typeof parsed === 'object' ? parsed : {};
+      } catch {
+        return {};
+      }
+    }
+
+    function saveSearchCounts(counts) {
+      try {
+        localStorage.setItem(SEARCH_STORAGE_KEY, JSON.stringify(counts));
+      } catch {}
+    }
+
+    function recordSearchQuery(query) {
+      const clean = query.trim();
+      if (!clean) return;
+      const counts = loadSearchCounts();
+      counts[clean] = (Number(counts[clean]) || 0) + 1;
+      saveSearchCounts(counts);
+      renderTopSearches();
+    }
+
+    function renderTopSearches() {
+      const counts = loadSearchCounts();
+      const sorted = Object.entries(counts)
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 3);
+
+      const labels = ['ท็อบ1', 'ท็อบ2', 'ท็อบ3'];
+      const container = document.getElementById('topSearchesList');
+
+      container.innerHTML = labels.map((label, idx) => {
+        const item = sorted[idx];
+        if (!item) {
+          return `<button class="top-search-item" type="button" disabled>${label} การค้นหา [ยังไม่มี]</button>`;
+        }
+        const [term, count] = item;
+        return `<button class="top-search-item" type="button" data-search-term="${escapeHtml(term)}">${label} ${escapeHtml(term)} [${count} ครั้ง]</button>`;
+      }).join('');
+
+      container.querySelectorAll('[data-search-term]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const term = btn.dataset.searchTerm || '';
+          document.getElementById('scriptSearchInput').value = term;
+          runSearch(term, true);
+        });
+      });
     }
 
     function openReceivePage(scriptId) {
@@ -347,13 +497,32 @@
 
     function renderScripts(scripts) {
       cachedScripts = scripts;
-      const count = scripts.length;
-      document.getElementById('homeScriptCount').textContent = `สคริปที่มี ${count}`;
-      document.getElementById('scriptsHeaderCount').textContent = `สคริปต์ที่มีอยู่ตอนนี้: ${count}`;
-      document.getElementById('scriptsEmptyNote').style.display = count ? 'none' : 'block';
+      const totalCount = scripts.length;
+      document.getElementById('homeScriptCount').textContent = `สคริปที่มี ${totalCount}`;
+
+      const q = activeSearchQuery.trim().toLowerCase();
+      const filtered = q
+        ? scripts.filter(s =>
+            String(s.title || '').toLowerCase().includes(q) ||
+            String(s.description || '').toLowerCase().includes(q) ||
+            String(s.code || '').toLowerCase().includes(q)
+          )
+        : scripts;
+
+      document.getElementById('scriptsHeaderCount').textContent = q
+        ? `ผลการค้นหา "${activeSearchQuery}": ${filtered.length} สคริปต์`
+        : `สคริปต์ที่มีอยู่ตอนนี้: ${totalCount}`;
+
+      const emptyNote = document.getElementById('scriptsEmptyNote');
+      if (filtered.length === 0) {
+        emptyNote.style.display = 'block';
+        emptyNote.textContent = q ? 'ไม่พบสคริปต์ที่ตรงกับคำค้นหา' : 'ยังไม่มีสคริปต์';
+      } else {
+        emptyNote.style.display = 'none';
+      }
 
       const listEl = document.getElementById('scriptsList');
-      listEl.innerHTML = scripts.map(s => `
+      listEl.innerHTML = filtered.map(s => `
         <div class="script-card">
           <img src="${escapeHtml(s.imageData)}" alt="${escapeHtml(s.title)}" />
           <div class="script-card-title">${escapeHtml(s.title)}</div>
@@ -365,6 +534,33 @@
         btn.addEventListener('click', () => openReceivePage(btn.dataset.receive));
       });
     }
+
+    function runSearch(query, shouldRecord) {
+      activeSearchQuery = query.trim();
+      if (shouldRecord && activeSearchQuery) {
+        recordSearchQuery(activeSearchQuery);
+        document.getElementById('searchStatus').textContent = `จำคำค้นหา: "${activeSearchQuery}" แล้ว`;
+      } else if (!activeSearchQuery) {
+        document.getElementById('searchStatus').textContent = '';
+      }
+      renderScripts(cachedScripts);
+    }
+
+    document.getElementById('searchScriptBtn').addEventListener('click', () => {
+      runSearch(document.getElementById('scriptSearchInput').value, true);
+    });
+
+    document.getElementById('scriptSearchInput').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        runSearch(e.target.value, true);
+      }
+    });
+
+    document.getElementById('clearSearchBtn').addEventListener('click', () => {
+      document.getElementById('scriptSearchInput').value = '';
+      runSearch('', false);
+    });
 
     async function loadScripts() {
       try {
@@ -384,109 +580,33 @@
     });
     document.getElementById('backToScriptsBtn').addEventListener('click', () => switchView('scripts'));
 
-    document.getElementById('sendEmailToDevBtn').addEventListener('click', async () => {
-      const btn = document.getElementById('sendEmailToDevBtn');
-      const guestEmail = document.getElementById('guestEmailInput').value.trim();
-      const status = document.getElementById('sendEmailStatus');
-
-      if (!questsCompleted) {
-        status.textContent = 'ทำภารกิจให้ครบ 5 ก่อน';
-        return;
-      }
-      if (!guestEmail || !guestEmail.includes('@')) {
-        status.textContent = 'ใส่อีเมลให้ถูกต้อง';
-        return;
-      }
-
-      btn.disabled = true;
-      status.textContent = 'กำลังส่ง...';
-
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 20000);
-
-      try {
-        const res = await fetch('/api/guest/request', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ guestEmail, questsCompleted }),
-          signal: controller.signal,
-        });
-        const data = await res.json();
-        if (res.ok && data.ok) {
-          status.textContent = data.message || '[ส่งแล้ว]';
-          currentRequestId = data.requestId;
-          document.getElementById('checkingEmailText').textContent = `กำลังตรวจสอบว่าส่งอีเมลมายัง ${guestEmail}....`;
-          document.getElementById('emailArrivedStatus').textContent = '';
-          showDevStep('devStepWaitCode');
-          startPollingEmailStatus();
-        } else {
-          status.textContent = data.message || 'ส่งอีเมลไม่สำเร็จ';
-        }
-      } catch (err) {
-        status.textContent = err && err.name === 'AbortError' ? 'หมดเวลาเชื่อมต่อ (Timeout)' : 'เชื่อมต่อเซิร์ฟเวอร์ไม่ได้';
-      } finally {
-        clearTimeout(timer);
-        btn.disabled = false;
-      }
-    });
-
-    function startPollingEmailStatus() {
-      if (pollTimer) clearInterval(pollTimer);
-      pollTimer = setInterval(async () => {
-        if (!currentRequestId) return;
-        try {
-          const res = await fetch(`/api/guest/status/${currentRequestId}`);
-          const data = await res.json();
-          if (data.ok && data.arrived) {
-            document.getElementById('emailArrivedStatus').textContent = 'อีเมล์มาถึงแลัวไปดูเลย!';
-            clearInterval(pollTimer);
-          }
-        } catch {}
-      }, 3000);
-    }
-
-    function enterDevPanel(role, devKey = '') {
-      currentRole = role;
-      currentDevKey = devKey;
-      const isDev = role === 'developer';
-      document.getElementById('addScriptForm').style.display = isDev ? 'block' : 'none';
-      document.getElementById('devRoleTitle').textContent = isDev ? 'หน้าหลักพัฒนา' : 'โหมดแขก';
-      document.getElementById('devRoleNote').textContent = isDev ? '' : 'ดูได้อย่างเดียว';
-      showDevStep('devStepPanel');
-    }
-
     document.getElementById('devVerifyBtn').addEventListener('click', async () => {
       const password = document.getElementById('devPassInput').value.trim();
-      const status = document.getElementById('directAuthStatus');
-      const res = await fetch('/api/dev-login', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password }),
-      });
-      const data = await res.json();
-      status.textContent = data.message || '';
-      if (res.ok && data.ok) enterDevPanel('developer', password);
-    });
-
-    async function verifyGuestCode(code, statusEl) {
-      const res = await fetch('/api/guest/verify', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code }),
-      });
-      const data = await res.json();
-      statusEl.textContent = data.message || '';
-      if (res.ok && data.ok) enterDevPanel('guest_readonly', '');
-    }
-
-    document.getElementById('guestCodeGateBtn').addEventListener('click', () => {
-      verifyGuestCode(document.getElementById('guestCodeGateInput').value.trim(), document.getElementById('directAuthStatus'));
-    });
-
-    document.getElementById('guestCodeVerifyBtn').addEventListener('click', () => {
-      verifyGuestCode(document.getElementById('guestCodeInput').value.trim(), document.getElementById('guestCodeStatus'));
+      const status = document.getElementById('devAuthStatus');
+      try {
+        const res = await fetch('/api/dev-login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ password }),
+        });
+        const data = await res.json();
+        status.textContent = data.message || '';
+        if (res.ok && data.ok) {
+          currentDevKey = password;
+          document.getElementById('devAuthBox').style.display = 'none';
+          document.getElementById('devPanelBox').style.display = 'block';
+        }
+      } catch {
+        status.textContent = 'เชื่อมต่อเซิร์ฟเวอร์ไม่ได้';
+      }
     });
 
     document.getElementById('logoutDevBtn').addEventListener('click', () => {
-      currentRole = null;
       currentDevKey = '';
-      showDevStep('devStepQuests');
+      document.getElementById('devPassInput').value = '';
+      document.getElementById('devAuthStatus').textContent = '';
+      document.getElementById('devPanelBox').style.display = 'none';
+      document.getElementById('devAuthBox').style.display = 'block';
     });
 
     document.getElementById('scriptImageFile').addEventListener('change', (e) => {
@@ -509,8 +629,8 @@
 
     document.getElementById('addScriptBtn').addEventListener('click', async () => {
       const status = document.getElementById('addScriptStatus');
-      if (currentRole !== 'developer') {
-        status.textContent = 'เฉพาะนักพัฒนา';
+      if (!currentDevKey) {
+        status.textContent = 'กรุณายืนยันรหัสนักพัฒนาก่อน';
         return;
       }
       const payload = {
@@ -521,7 +641,9 @@
         code: document.getElementById('scriptCodeInput').value.trim(),
       };
       const res = await fetch('/api/scripts', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload),
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
       });
       const data = await res.json();
       status.textContent = data.message || '';
@@ -537,6 +659,9 @@
       }
     });
 
+    loadShowTopPreference();
+    renderTopSearches();
+    initOnlineStream();
     loadScripts();
     setInterval(loadScripts, 15000);
   </script>
