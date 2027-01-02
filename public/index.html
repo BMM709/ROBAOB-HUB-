@@ -61,6 +61,13 @@
     .muted { font-size: 13px; color: var(--gray-muted); line-height: 1.65; }
     .list-dev { margin: 8px 0 0; padding-left: 18px; font-size: 13px; color: var(--gray-light); line-height: 1.9; }
     .list-num { margin: 8px 0 0; padding-left: 20px; font-size: 13px; color: var(--gray-light); line-height: 1.9; }
+    .collapse-head {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      width: 100%; padding: 0; border: 0; background: transparent; color: var(--gray-light);
+      font-family: inherit; font-size: 14px; font-weight: 700; cursor: pointer; text-align: left;
+    }
+    .collapse-body { display: none; margin-top: 8px; }
+    .collapse-body.open { display: block; }
     .social-card {
       display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
       background: var(--gray-dark); border: 1px solid var(--gray-mid);
@@ -187,20 +194,24 @@
       </div>
 
       <div class="block">
-        <div class="block-title">สคริปต์ที่กำลังพัฒนา</div>
-        <ul class="list-dev">
-          <li>การต่อสู้ระเบิดเวลา</li>
-          <li>การอยู่รอดของคนพเนจร</li>
-        </ul>
-      </div>
-
-      <div class="block">
-        <div class="block-title">สคริปอยู่ระหว่างการพัฒนา โดยมี 3 แมพ ดังนี้</div>
-        <ol class="list-num">
-          <li>การต่อสู่ระเบิดเวลา</li>
-          <li>สงครามอุโมงค์</li>
-          <li>การอยู่รอดของคนพเนจร</li>
-        </ol>
+        <button class="collapse-head" id="toggleDevListBtn" type="button" aria-expanded="true">
+          <span>สคริปต์ที่กำลังพัฒนา</span>
+          <span id="toggleDevListLabel">[ออก]</span>
+        </button>
+        <div class="collapse-body open" id="devListBody">
+          <ul class="list-dev">
+            <li>การต่อสู้ระเบิดเวลา</li>
+            <li>การอยู่รอดของคนพเนจร</li>
+          </ul>
+          <div style="margin-top: 10px;">
+            <div class="block-title">สคริปอยู่ระหว่างการพัฒนา โดยมี 3 แมพ ดังนี้</div>
+            <ol class="list-num">
+              <li>การต่อสู่ระเบิดเวลา</li>
+              <li>สงครามอุโมงค์</li>
+              <li>การอยู่รอดของคนพเนจร</li>
+            </ol>
+          </div>
+        </div>
       </div>
     </section>
 
@@ -234,6 +245,7 @@
 
       <div class="block">
         <div class="block-title" id="onlineUsersText">ผู้ใช้ที่ออนไลน์ 0</div>
+        <div class="muted" id="onlineBreakdownText">หน้าหลัก 0 · สคริป 0 · ตั้งค่า 0 · นักพัฒนา 0</div>
         <div class="muted" id="onlineStreamStatus">สถานะการเชื่อมต่อ: กำลังเชื่อม...</div>
       </div>
 
@@ -310,7 +322,22 @@
   <script>
     const SEARCH_STORAGE_KEY = 'robaob_search_counts_v1';
     const SHOW_TOP_KEY = 'robaob_show_top_search_v1';
-    const ONLINE_CLIENT_KEY = 'robaob_online_client_id_v1';
+    const DEV_LIST_OPEN_KEY = 'robaob_dev_list_open_v1';
+    const PRESENCE_SESSION_KEY = 'robaob_presence_session_v1';
+
+    const ROUTE_BY_VIEW = {
+      home: '/home/wed/online',
+      scripts: '/script/online',
+      settings: '/Settings/online',
+      dev: '/Developer/all/online',
+    };
+
+    const VIEW_BY_ROUTE = {
+      '/home/wed/online': 'home',
+      '/script/online': 'scripts',
+      '/Settings/online': 'settings',
+      '/Developer/all/online': 'dev',
+    };
 
     const drawer = document.getElementById('drawer');
     const backdrop = document.getElementById('backdrop');
@@ -322,20 +349,21 @@
     let cachedScripts = [];
     let activeSearchQuery = '';
     let showTopSearch = true;
+    let currentSection = 'home';
 
-    function getClientId() {
+    function getSessionId() {
       try {
-        let id = sessionStorage.getItem(ONLINE_CLIENT_KEY);
+        let id = sessionStorage.getItem(PRESENCE_SESSION_KEY);
         if (!id) {
-          id = (crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2) + Date.now());
-          sessionStorage.setItem(ONLINE_CLIENT_KEY, id);
+          id = 'robaob-' + (crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).slice(2) + Date.now());
+          sessionStorage.setItem(PRESENCE_SESSION_KEY, id);
         }
         return id;
       } catch {
-        return String(Date.now()) + '-' + Math.random().toString(36).slice(2);
+        return 'robaob-' + Date.now() + '-' + Math.random().toString(36).slice(2);
       }
     }
-    const clientId = getClientId();
+    const presenceSessionId = getSessionId();
 
     function toggleDrawer(open) {
       drawer.classList.toggle('open', open);
@@ -345,58 +373,109 @@
     drawerCloseBtn.addEventListener('click', () => toggleDrawer(false));
     backdrop.addEventListener('click', () => toggleDrawer(false));
 
-    function switchView(viewName) {
+    async function pingCurrentSection(viewName) {
+      const modeMap = {
+        home: 'home_view',
+        scripts: 'script_active',
+        settings: 'settings_view',
+        dev: currentDevKey ? 'dev_session' : 'home_view',
+      };
+      try {
+        await fetch('/api/presence/ping', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            sessionId: presenceSessionId,
+            mode: modeMap[viewName] || 'home_view',
+            section: viewName,
+            note: ROUTE_BY_VIEW[viewName] || '/home/wed/online',
+          }),
+        });
+      } catch {}
+    }
+
+    function switchView(viewName, pushUrl = true) {
+      currentSection = viewName;
       document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
       const target = document.getElementById('view-' + viewName);
       if (target) target.classList.add('active');
       document.querySelectorAll('.drawer-btn').forEach(btn => btn.classList.toggle('active', btn.dataset.view === viewName));
       toggleDrawer(false);
+
+      const nextPath = ROUTE_BY_VIEW[viewName];
+      if (pushUrl && nextPath && window.location.pathname !== nextPath) {
+        window.history.pushState({ view: viewName }, '', nextPath);
+      }
+      pingCurrentSection(viewName);
     }
-    document.querySelectorAll('.drawer-btn').forEach(btn => btn.addEventListener('click', () => switchView(btn.dataset.view)));
+
+    document.querySelectorAll('.drawer-btn').forEach(btn => {
+      btn.addEventListener('click', () => switchView(btn.dataset.view));
+    });
+
+    window.addEventListener('popstate', () => {
+      const viewFromPath = VIEW_BY_ROUTE[window.location.pathname] || 'home';
+      switchView(viewFromPath, false);
+    });
 
     function escapeHtml(text) {
       return String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
     }
 
-    function updateOnlineUI(count, statusText) {
-      const safeCount = Math.max(0, Number(count) || 0);
-      document.getElementById('onlineUsersText').textContent = `ผู้ใช้ที่ออนไลน์ ${safeCount}`;
+    // กล่องพับ-กาง สคริปต์ที่กำลังพัฒนา
+    const toggleDevListBtn = document.getElementById('toggleDevListBtn');
+    const devListBody = document.getElementById('devListBody');
+    const toggleDevListLabel = document.getElementById('toggleDevListLabel');
+
+    function setDevListOpen(isOpen) {
+      devListBody.classList.toggle('open', isOpen);
+      toggleDevListBtn.setAttribute('aria-expanded', String(isOpen));
+      toggleDevListLabel.textContent = isOpen ? '[ออก]' : '[เข้า]';
+      try { localStorage.setItem(DEV_LIST_OPEN_KEY, isOpen ? '1' : '0'); } catch {}
+    }
+
+    (function initDevListState() {
+      let isOpen = true;
+      try {
+        const saved = localStorage.getItem(DEV_LIST_OPEN_KEY);
+        if (saved !== null) isOpen = saved === '1';
+      } catch {}
+      setDevListOpen(isOpen);
+    })();
+
+    toggleDevListBtn.addEventListener('click', () => {
+      setDevListOpen(!devListBody.classList.contains('open'));
+    });
+
+    // Presence stream
+    function updateOnlineUI(payload, statusText) {
+      const count = Math.max(0, Number(payload.online) || 0);
+      document.getElementById('onlineUsersText').textContent = `ผู้ใช้ที่ออนไลน์ ${count}`;
+      const bd = document.getElementById('onlineBreakdownText');
+      if (bd) {
+        bd.textContent = `หน้าหลัก ${payload.homeActive || 0} · สคริป ${payload.scriptActive || 0} · ตั้งค่า ${payload.settingsActive || 0} · นักพัฒนา ${payload.devActive || 0}`;
+      }
       if (statusText) {
         document.getElementById('onlineStreamStatus').textContent = statusText;
       }
     }
 
-    async function sendHeartbeat() {
-      try {
-        const res = await fetch('/api/online/heartbeat', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ clientId }),
-        });
-        const data = await res.json();
-        if (res.ok && data.ok) {
-          updateOnlineUI(data.online);
-        }
-      } catch {}
-    }
-
-    function initOnlineStream() {
-      sendHeartbeat();
+    function initPresenceStream() {
       if (typeof EventSource !== 'undefined') {
-        const es = new EventSource(`/api/online/stream?clientId=${encodeURIComponent(clientId)}`);
+        const es = new EventSource('/api/presence/stream');
         es.onmessage = (event) => {
           try {
             const payload = JSON.parse(event.data);
             if (typeof payload.online === 'number') {
-              updateOnlineUI(payload.online, 'สถานะการเชื่อมต่อ: ออนไลน์เรียลไทม์');
+              updateOnlineUI(payload, 'สถานะการเชื่อมต่อ: ออนไลน์เรียลไทม์');
             }
           } catch {}
         };
         es.onerror = () => {
-          updateOnlineUI(document.getElementById('onlineUsersText').textContent.replace(/\D+/g, '') || 0, 'สถานะการเชื่อมต่อ: กำลังเชื่อมใหม่...');
+          document.getElementById('onlineStreamStatus').textContent = 'สถานะการเชื่อมต่อ: กำลังเชื่อมใหม่...';
         };
       }
-      setInterval(sendHeartbeat, 15000);
+      setInterval(() => pingCurrentSection(currentSection), 15000);
     }
 
     function loadShowTopPreference() {
@@ -492,7 +571,7 @@
       document.getElementById('detailDesc').textContent = item.description || '';
       document.getElementById('detailCode').value = item.code;
       document.getElementById('copyStatus').textContent = '';
-      switchView('receive');
+      switchView('receive', false);
     }
 
     function renderScripts(scripts) {
@@ -595,18 +674,27 @@
           currentDevKey = password;
           document.getElementById('devAuthBox').style.display = 'none';
           document.getElementById('devPanelBox').style.display = 'block';
+          pingCurrentSection('dev');
         }
       } catch {
         status.textContent = 'เชื่อมต่อเซิร์ฟเวอร์ไม่ได้';
       }
     });
 
-    document.getElementById('logoutDevBtn').addEventListener('click', () => {
+    document.getElementById('logoutDevBtn').addEventListener('click', async () => {
       currentDevKey = '';
       document.getElementById('devPassInput').value = '';
       document.getElementById('devAuthStatus').textContent = '';
       document.getElementById('devPanelBox').style.display = 'none';
       document.getElementById('devAuthBox').style.display = 'block';
+      try {
+        await fetch('/api/presence/leave', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ sessionId: presenceSessionId }),
+        });
+      } catch {}
+      pingCurrentSection('dev');
     });
 
     document.getElementById('scriptImageFile').addEventListener('change', (e) => {
@@ -661,7 +749,9 @@
 
     loadShowTopPreference();
     renderTopSearches();
-    initOnlineStream();
+    initPresenceStream();
+    const initialView = VIEW_BY_ROUTE[window.location.pathname] || 'home';
+    switchView(initialView, false);
     loadScripts();
     setInterval(loadScripts, 15000);
   </script>
