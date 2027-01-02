@@ -11,32 +11,55 @@ const PORT = process.env.PORT || 3000;
 const DEV_PASSWORD = (process.env.DEV_PASSWORD || 'Developer_gm_19581123456789').trim();
 
 const scriptsStore = [];
-const onlineClients = new Map(); // clientId -> { lastSeen, resList }
-const ONLINE_TTL_MS = 35000;
 
-function pruneExpiredClients() {
+// Active presence (ไม่นับการเปิดหน้าเว็บเฉยๆ)
+const activePresence = new Map(); // sessionId -> { mode, section, note, lastSeen }
+const PRESENCE_TTL_MS = 35000;
+const presenceSubscribers = new Set();
+
+function prunePresence() {
   const now = Date.now();
-  for (const [id, entry] of onlineClients.entries()) {
-    if (now - entry.lastSeen > ONLINE_TTL_MS) {
-      onlineClients.delete(id);
+  for (const [id, entry] of activePresence.entries()) {
+    if (now - entry.lastSeen > PRESENCE_TTL_MS) {
+      activePresence.delete(id);
     }
   }
 }
 
-function broadcastOnlineCount() {
-  pruneExpiredClients();
-  const count = onlineClients.size;
-  const payload = `data: ${JSON.stringify({ online: count })}\n\n`;
-  for (const entry of onlineClients.values()) {
-    for (const res of entry.resList) {
-      try {
-        res.write(payload);
-      } catch {}
-    }
+function getPresenceSummary() {
+  prunePresence();
+  let homeActive = 0;
+  let scriptActive = 0;
+  let settingsActive = 0;
+  let devActive = 0;
+
+  for (const entry of activePresence.values()) {
+    if (entry.section === 'home') homeActive += 1;
+    if (entry.section === 'scripts' || entry.mode === 'script_active') scriptActive += 1;
+    if (entry.section === 'settings') settingsActive += 1;
+    if (entry.section === 'dev' || entry.mode === 'dev_session') devActive += 1;
+  }
+
+  return {
+    ok: true,
+    online: activePresence.size,
+    homeActive,
+    scriptActive,
+    settingsActive,
+    devActive,
+  };
+}
+
+function broadcastPresence() {
+  const data = `data: ${JSON.stringify(getPresenceSummary())}\n\n`;
+  for (const res of presenceSubscribers) {
+    try {
+      res.write(data);
+    } catch {}
   }
 }
 
-setInterval(broadcastOnlineCount, 15000);
+setInterval(broadcastPresence, 15000);
 
 function isSafeImageDataUrl(val) {
   return typeof val === 'string' && /^data:image\/[a-zA-Z0-9.+-]+;base64,/i.test(val);
@@ -46,40 +69,56 @@ app.get('/healthz', (req, res) => {
   res.status(200).json({ ok: true });
 });
 
-app.post('/api/online/heartbeat', (req, res) => {
-  const clientId = String((req.body && req.body.clientId) || '').trim().slice(0, 80);
-  if (!clientId) {
-    return res.status(400).json({ ok: false, message: 'missing clientId' });
-  }
-  const existing = onlineClients.get(clientId) || { lastSeen: Date.now(), resList: new Set() };
-  existing.lastSeen = Date.now();
-  onlineClients.set(clientId, existing);
-  pruneExpiredClients();
-  return res.json({ ok: true, online: onlineClients.size });
+const PAGE_ROUTES = [
+  '/home/wed/online',
+  '/script/online',
+  '/Settings/online',
+  '/Developer/all/online',
+];
+
+app.get(PAGE_ROUTES, (req, res) => {
+  res.sendFile(path.join(__dirname, 'public', 'index.html'));
 });
 
-app.get('/api/online/stream', (req, res) => {
-  const clientId = String((req.query && req.query.clientId) || '').trim().slice(0, 80);
-  if (!clientId) {
-    return res.status(400).end();
+app.post('/api/presence/ping', (req, res) => {
+  const sessionId = String((req.body && req.body.sessionId) || '').trim().slice(0, 100);
+  const mode = String((req.body && req.body.mode) || '').trim();
+  const section = String((req.body && req.body.section) || '').trim();
+  const note = String((req.body && req.body.note) || '').trim().slice(0, 80);
+
+  if (!sessionId || !['home_view', 'script_active', 'settings_view', 'dev_session'].includes(mode)) {
+    return res.status(400).json({ ok: false, message: 'invalid sessionId or mode' });
   }
 
+  activePresence.set(sessionId, { mode, section, note, lastSeen: Date.now() });
+  const summary = getPresenceSummary();
+  broadcastPresence();
+  return res.json(summary);
+});
+
+app.post('/api/presence/leave', (req, res) => {
+  const sessionId = String((req.body && req.body.sessionId) || '').trim().slice(0, 100);
+  if (sessionId) {
+    activePresence.delete(sessionId);
+    broadcastPresence();
+  }
+  return res.json(getPresenceSummary());
+});
+
+app.get('/api/presence', (req, res) => {
+  return res.json(getPresenceSummary());
+});
+
+app.get('/api/presence/stream', (req, res) => {
   res.setHeader('Content-Type', 'text/event-stream');
   res.setHeader('Cache-Control', 'no-cache');
   res.setHeader('Connection', 'keep-alive');
   res.flushHeaders?.();
 
-  const existing = onlineClients.get(clientId) || { lastSeen: Date.now(), resList: new Set() };
-  existing.lastSeen = Date.now();
-  existing.resList.add(res);
-  onlineClients.set(clientId, existing);
-
-  pruneExpiredClients();
-  res.write(`data: ${JSON.stringify({ online: onlineClients.size })}\n\n`);
+  presenceSubscribers.add(res);
+  res.write(`data: ${JSON.stringify(getPresenceSummary())}\n\n`);
 
   const keepAlive = setInterval(() => {
-    const entry = onlineClients.get(clientId);
-    if (entry) entry.lastSeen = Date.now();
     try {
       res.write(': ping\n\n');
     } catch {}
@@ -87,14 +126,7 @@ app.get('/api/online/stream', (req, res) => {
 
   req.on('close', () => {
     clearInterval(keepAlive);
-    const entry = onlineClients.get(clientId);
-    if (entry) {
-      entry.resList.delete(res);
-      if (entry.resList.size === 0) {
-        onlineClients.delete(clientId);
-      }
-    }
-    broadcastOnlineCount();
+    presenceSubscribers.delete(res);
   });
 });
 
